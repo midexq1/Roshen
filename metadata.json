@@ -1,0 +1,6 @@
+{
+  "name": "ROSHEN — Шоколадні плитки в 3D",
+  "description": "П'ять культових смаків шоколаду ROSHEN. Справжнє какао, цільні горіхи, ніжна карамель та ягоди.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

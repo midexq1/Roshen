@@ -1,0 +1,4051 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ROSHEN — Шоколадні плитки в 3D</title>
+<meta name="description" content="П'ять культових смаків шоколаду ROSHEN. Справжнє какао, цільні горіхи, ніжна карамель та ягоди.">
+<meta property="og:title" content="ROSHEN — Шоколадні плитки в 3D">
+<meta property="og:description" content="П'ять культових смаків шоколаду ROSHEN. Справжнє какао, цільні горіхи, ніжна карамель та ягоди.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@800;900&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root {
+  --ink: #1c1a1f;
+  --cream: #f0e8e0;
+  --dark: #191a1e;
+  --flav: #8ba4cb;
+  --rv: transparent;
+  --ease: cubic-bezier(.22,.8,.24,1);
+  --u: min(100vw / 1440, 100vh / 900);
+  --w: calc(100vw / 1440);
+  --n: min(calc(100vw / 1440), 1px);
+  --sheet: none;
+  --g: rgba(132, 115, 112, .72);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--cream); color: var(--ink); font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { overflow-x: hidden; background: var(--cream); }
+body.locked { overflow: hidden; }
+body.dragging { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+
+.disp {
+  font-family: 'Unbounded', sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+}
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.spr {
+  background-image: var(--sheet);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Fixed 3D WebGL Canvas */
+#gl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2;
+  pointer-events: none;
+}
+/* Interactive Ingredient Burst FX Canvas */
+#fxCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* ================= INTRO ================= */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #8ba4cb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 500ms ease;
+}
+#intro.cream {
+  background: var(--cream);
+}
+#intro.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+#introCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#intro.cream #introCanvas {
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+#skipIntro {
+  position: absolute;
+  top: calc(28 * var(--u));
+  right: calc(36 * var(--u));
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 99px;
+  border: none;
+  background: rgba(255, 255, 255, .85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+#skipIntro:hover { transform: scale(1.04); background: #fff; }
+#introLogo {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: calc(28 * var(--u));
+  opacity: 0;
+  transform: scale(0.72);
+  pointer-events: none;
+}
+#introLogo.pop {
+  animation: logoPop 380ms ease-out forwards;
+}
+@keyframes logoPop {
+  0% { opacity: 0; transform: scale(0.72); }
+  70% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.logo-mark-lg {
+  width: calc(120 * var(--u));
+  height: calc(120 * var(--u));
+  border-radius: 50%;
+  background: var(--ink);
+  display: grid;
+  place-items: center;
+}
+.logo-word-lg {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: calc(72 * var(--u));
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+/* ================= NAV ================= */
+#nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  height: calc(94 * var(--n));
+  padding: 0 calc(37 * var(--n)) 0 calc(42 * var(--n));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink);
+  transform: translateY(-110%);
+  transition: color 0.35s ease;
+}
+#nav.in {
+  transform: translateY(0);
+  transition: transform 900ms cubic-bezier(.22,.9,.24,1), color 0.35s ease;
+}
+#nav.dark { color: var(--cream); }
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: calc(11 * var(--n));
+  text-decoration: none;
+  color: inherit;
+}
+.nav-mark {
+  width: calc(36 * var(--n));
+  height: calc(36 * var(--n));
+  border-radius: 50%;
+  background: var(--ink);
+  display: grid;
+  place-items: center;
+  transition: background 0.35s ease;
+}
+.nav-mark svg path { fill: var(--cream); transition: fill 0.35s ease; }
+#nav.dark .nav-mark { background: var(--cream); }
+#nav.dark .nav-mark svg path { fill: var(--ink); }
+.nav-word {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: calc(15.5 * var(--n));
+  letter-spacing: 0.06em;
+}
+
+.nav-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: calc(5 * var(--n));
+  border-radius: 99px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.35s ease, background 0.35s ease;
+}
+#nav.light .nav-pill {
+  border-color: rgba(28, 26, 31, 0.14);
+  background: rgba(255, 255, 255, 0.35);
+}
+#nav.dark .nav-pill {
+  border-color: rgba(240, 232, 224, 0.25);
+  background: rgba(255, 255, 255, 0.06);
+}
+.nav-hi {
+  position: absolute;
+  top: calc(5 * var(--n));
+  bottom: calc(5 * var(--n));
+  left: 0;
+  width: 0;
+  border-radius: 99px;
+  background: #fff;
+  transition: left 0.5s var(--ease), width 0.5s var(--ease);
+  z-index: 0;
+}
+#nav.dark .nav-hi { background: var(--cream); }
+.nav-link {
+  position: relative;
+  z-index: 1;
+  text-decoration: none;
+  color: inherit;
+  font-size: calc(14.5 * var(--n));
+  font-weight: 500;
+  padding: calc(8 * var(--n)) calc(18 * var(--n));
+  border-radius: 99px;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+.nav-link.active { font-weight: 600; color: var(--ink); }
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--n));
+}
+.nav-chip {
+  height: calc(37 * var(--n));
+  border-radius: 99px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: calc(12.5 * var(--n));
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.2s ease, background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+.nav-chip:hover { transform: scale(1.04); }
+.nav-off { padding: 0 calc(14 * var(--n)); }
+.nav-basket {
+  position: relative;
+  width: calc(44 * var(--n));
+  padding: 0;
+}
+.nav-basket.bump {
+  animation: basketBump 320ms cubic-bezier(.22,1,.36,1);
+}
+@keyframes basketBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.cart-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  display: grid;
+  place-items: center;
+  transform: scale(0);
+  transition: transform 0.25s var(--ease);
+}
+#nav.dark .cart-badge { background: var(--cream); color: var(--ink); }
+.cart-badge.show { transform: scale(1); }
+.cart-badge.pop { animation: badgePop 350ms cubic-bezier(.22,1,.36,1); }
+@keyframes badgePop {
+  0% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+.nav-cta {
+  height: calc(37 * var(--n));
+  padding: 0 calc(18 * var(--n));
+  border-radius: 99px;
+  border: none;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: 'Inter', sans-serif;
+  font-size: calc(14.5 * var(--n));
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition: background 0.35s ease, color 0.35s ease, transform 0.2s ease;
+}
+.nav-cta:hover { transform: scale(1.03); }
+#nav.dark .nav-cta { background: #8fa8a3; color: var(--ink); }
+
+/* ================= SECTION 1: HERO ================= */
+#flavors {
+  position: relative;
+  height: 100svh;
+  min-height: 300px;
+  overflow: hidden;
+  background: var(--flav);
+}
+.reveal {
+  position: absolute;
+  inset: 0;
+  background: var(--rv);
+  pointer-events: none;
+  z-index: 0;
+}
+.rings {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  width: calc(2200 * var(--u));
+  height: calc(2200 * var(--u));
+  transform: translate(-50%, -50%) scale(0.85);
+  opacity: 0;
+  background: repeating-radial-gradient(
+    circle,
+    rgba(255,255,255,.13) 0,
+    rgba(255,255,255,.02) calc(40 * var(--u)),
+    rgba(255,255,255,.13) calc(80 * var(--u))
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 0 22%, rgba(0,0,0,.55) 34%, transparent 52%);
+  mask-image: radial-gradient(circle, #000 0 22%, rgba(0,0,0,.55) 34%, transparent 52%);
+  pointer-events: none;
+  z-index: 0;
+}
+.rings.in {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  transition: opacity 1100ms ease-out, transform 1100ms ease-out;
+}
+.bits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.bit {
+  position: absolute;
+  filter: blur(1.5px);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--r));
+}
+.arc {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+#play {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 200 * var(--u));
+  transform: translate(-50%, -50%);
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(40,28,60,.12);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 60;
+  opacity: 0;
+  transition: transform 0.25s var(--ease), opacity 600ms ease 500ms;
+}
+#play.in { opacity: 1; }
+#play:hover { transform: translate(-50%, -50%) scale(1.08); }
+#play:hover svg { transform: translateX(2px); }
+#play:active { transform: translate(-50%, -50%) scale(0.94); }
+#play svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); transition: transform 0.25s var(--ease); }
+
+#title {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 265 * var(--u));
+  transform: translateX(-50%);
+  font-size: calc(96 * var(--u));
+  color: var(--ink);
+  text-align: center;
+  white-space: nowrap;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.28em;
+}
+#title .word {
+  display: inline-block;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0.06em 0;
+}
+#title .ch {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+#count {
+  position: absolute;
+  top: calc(50% + 215 * var(--u));
+  right: max(calc(28 * var(--u)), calc(50% - 720 * var(--u) + 28 * var(--u)));
+  font-size: calc(200 * var(--u));
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255,255,255,.9);
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 600ms ease 620ms;
+}
+#count.in { opacity: 1; }
+
+#auto {
+  position: absolute;
+  top: calc(50% + 170 * var(--u));
+  right: max(calc(40 * var(--u)), calc(50% - 720 * var(--u) + 40 * var(--u)));
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  z-index: 60;
+  opacity: 0;
+  transition: opacity 600ms ease 740ms;
+}
+#auto.in { opacity: 1; }
+.auto-ring {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.3px solid #fff;
+  display: grid;
+  place-items: center;
+}
+.auto-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ================= SECTION 2: INSIDE ================= */
+#inside {
+  position: relative;
+  height: 500vh;
+  background: var(--flav);
+}
+#inside .pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.in-dark {
+  position: absolute;
+  inset: 0;
+  background: #120d16;
+  opacity: 0;
+  pointer-events: none;
+}
+.in-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1440px;
+  height: 900px;
+  transform-origin: center center;
+}
+.in-num {
+  position: absolute;
+  left: 510px;
+  top: 240px;
+  width: 640px;
+  text-align: center;
+  font-size: 428px;
+  color: transparent;
+  -webkit-text-stroke: 1.6px #fff;
+  pointer-events: none;
+}
+#inBar {
+  position: absolute;
+  left: 665px;
+  top: 110px;
+  width: 330px;
+  height: 694px;
+  pointer-events: none;
+}
+
+#inFront {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100svh;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  visibility: hidden;
+}
+.in-head {
+  position: absolute;
+  left: 40px;
+  top: 300px;
+  font-size: 82px;
+  color: var(--cream);
+  line-height: 0.94;
+  max-width: 620px;
+}
+.in-head.small-word { font-size: 59px; }
+.in-icons {
+  position: absolute;
+  left: 1292px;
+  top: 310px;
+  display: grid;
+  grid-template-columns: repeat(2, 66px);
+  gap: 4px;
+  pointer-events: auto;
+}
+.in-ic {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.3s ease, color 0.3s ease, transform 0.2s ease;
+}
+.in-ic:hover { transform: scale(1.06); }
+.in-ic.active { background: var(--cream); color: var(--ink); border-color: var(--cream); }
+.in-ic svg { width: 26px; height: 26px; }
+.in-cap {
+  position: absolute;
+  right: 42px;
+  top: 596px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.92);
+  line-height: 1.5;
+}
+#storm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.st-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+/* ================= SECTION 3: SHOP ================= */
+#shop {
+  position: relative;
+  background: var(--cream);
+  padding: calc(96 * var(--w)) calc(39 * var(--w)) calc(80 * var(--w));
+}
+.shop-head {
+  font-size: calc(94 * var(--w));
+  line-height: 0.88;
+  color: var(--ink);
+}
+.line-mask {
+  display: block;
+  overflow: hidden;
+}
+.line-inner {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 1s var(--ease);
+}
+.revealed .line-inner { transform: translateY(0); }
+.line-mask:nth-child(2) .line-inner { transition-delay: 80ms; }
+.line-mask:nth-child(3) .line-inner { transition-delay: 160ms; }
+
+.shop-cap {
+  position: absolute;
+  left: calc(1128 * var(--w));
+  top: calc(132 * var(--w));
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(15.5 * var(--w));
+  line-height: 1.42;
+  color: var(--ink);
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 1s var(--ease), transform 1s var(--ease);
+}
+.shop-cap.revealed { opacity: 1; transform: translateY(0); }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: calc(14 * var(--w));
+  margin-top: calc(24 * var(--w));
+  perspective: 1200px;
+}
+.card {
+  position: relative;
+  height: calc(390 * var(--w));
+  border-radius: calc(22 * var(--w));
+  background: var(--c);
+  transform-style: preserve-3d;
+  opacity: 0;
+  transform: translateY(30px);
+  transition: transform 0.55s var(--ease), box-shadow 0.35s ease, opacity 0.8s var(--ease);
+  cursor: pointer;
+  user-select: none;
+}
+.card.revealed { opacity: 1; transform: translateY(0); }
+.card.tilting { transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
+.card.pressed { transform: scale(0.97) !important; }
+.card-name {
+  position: absolute;
+  top: calc(22 * var(--w));
+  left: 8%;
+  right: 8%;
+  text-align: center;
+  font-size: calc(24 * var(--w));
+  color: #fbf7f2;
+  line-height: 0.96;
+  pointer-events: none;
+}
+.card-price {
+  position: absolute;
+  left: calc(18 * var(--w));
+  bottom: calc(22 * var(--w));
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  font-size: max(13px, calc(15 * var(--w)));
+  color: #fbf7f2;
+  background: rgba(28, 26, 31, 0.32);
+  padding: 5px 11px;
+  border-radius: 99px;
+  backdrop-filter: blur(6px);
+  transform: translateZ(35px);
+  pointer-events: none;
+}
+.card .pk {
+  position: absolute;
+  left: 50%;
+  top: calc(104 * var(--w));
+  width: calc(121 * var(--w));
+  height: calc(255 * var(--w));
+  transform: translateX(-50%) translateZ(30px);
+  filter: drop-shadow(0 calc(10 * var(--w)) calc(12 * var(--w)) rgba(20,12,24,.28));
+  pointer-events: none;
+}
+.gl .card.live .pk { visibility: hidden; }
+.card-add {
+  position: absolute;
+  right: calc(15 * var(--w));
+  bottom: calc(16 * var(--w));
+  width: max(34px, calc(44 * var(--w)));
+  height: max(34px, calc(44 * var(--w)));
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--ink);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transform: translateZ(40px);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease);
+}
+.card-add:hover { transform: translateZ(40px) scale(1.1); }
+.card-add svg { width: 16px; height: 16px; }
+
+/* ================= SECTION 4: BUILDER ================= */
+#range {
+  position: relative;
+  min-height: 100svh;
+  background: var(--dark);
+  color: var(--cream);
+  overflow: hidden;
+  --pt: max(calc(92 * var(--w)), calc((100vh - 540 * var(--w)) / 2));
+  padding: var(--pt) calc(50 * var(--w)) calc(100 * var(--w));
+}
+.range-head {
+  font-size: calc(68 * var(--w));
+  line-height: 0.95;
+  color: var(--cream);
+  position: relative;
+  z-index: 2;
+}
+.box3 {
+  display: inline-grid;
+  place-items: center;
+  width: calc(74 * var(--w));
+  height: calc(72 * var(--w));
+  border-radius: calc(14 * var(--w));
+  background: var(--cream);
+  color: var(--dark);
+  font-size: 0.86em;
+  vertical-align: middle;
+  margin: 0 0.08em;
+}
+.glow {
+  position: absolute;
+  left: calc(740 * var(--w));
+  top: calc(var(--pt) - 80 * var(--w));
+  width: calc(600 * var(--w));
+  height: calc(600 * var(--w));
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--g) 0, color-mix(in srgb, var(--g) 50%, transparent) 32%, transparent 68%);
+  pointer-events: none;
+  z-index: 1;
+}
+.glow.pulse { animation: glowPulse 600ms ease-out; }
+@keyframes glowPulse {
+  0% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+.slots {
+  position: absolute;
+  left: calc(740 * var(--w));
+  top: calc(var(--pt) - 80 * var(--w));
+  width: calc(600 * var(--w));
+  height: calc(600 * var(--w));
+  z-index: 2;
+}
+.slot {
+  position: absolute;
+  width: calc(170 * var(--w));
+  height: calc(240 * var(--w));
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+}
+.slot:nth-child(1) { left: 50.2%; top: 37%; }
+.slot:nth-child(2) { left: 34.8%; top: 59.3%; }
+.slot:nth-child(3) { left: 64.8%; top: 59.3%; }
+
+.slot-bar {
+  width: calc(92 * var(--w));
+  height: calc(194 * var(--w));
+  filter: drop-shadow(0 calc(10 * var(--w)) calc(14 * var(--w)) rgba(0,0,0,.4));
+  opacity: 0;
+  transform: translateY(calc(-40 * var(--w))) scale(0.8);
+  transition: opacity 550ms var(--ease), transform 550ms var(--ease);
+}
+.slot.filled .slot-bar {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.slot-x {
+  position: absolute;
+  width: calc(48 * var(--w));
+  height: calc(48 * var(--w));
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--cream);
+  background: var(--dark);
+  color: var(--cream);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 18px;
+  transition: transform 0.4s var(--ease), opacity 0.25s ease;
+}
+.slot.filled .slot-x {
+  transform: translateY(calc(-108 * var(--w))) scale(0.85);
+}
+.slot-x:hover { transform: scale(1.08); }
+.slot.filled .slot-x:hover { transform: translateY(calc(-108 * var(--w))) scale(0.95); }
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(14 * var(--w));
+  margin-top: calc(36 * var(--w));
+  max-width: calc(680 * var(--w));
+  position: relative;
+  z-index: 2;
+}
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10 * var(--w));
+  background: transparent;
+  border: none;
+  color: var(--cream);
+  cursor: pointer;
+  width: calc(107 * var(--w));
+}
+.thumb-box {
+  width: calc(107 * var(--w));
+  height: calc(107 * var(--w));
+  border-radius: calc(16 * var(--w));
+  background: var(--c);
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s var(--ease);
+}
+.thumb:hover .thumb-box { transform: translateY(-4px); }
+.thumb-spr {
+  width: calc(36 * var(--w));
+  height: calc(76 * var(--w));
+}
+.thumb-lbl {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: calc(10.5 * var(--w));
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+.thumb-ring {
+  width: calc(24 * var(--w));
+  height: calc(24 * var(--w));
+  min-width: 20px;
+  min-height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(240,232,224,.35);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--cream);
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+.thumb.picked .thumb-ring {
+  background: var(--cream);
+  color: var(--dark);
+  border-color: var(--cream);
+}
+
+#buy {
+  margin-top: calc(32 * var(--w));
+  height: max(44px, calc(54 * var(--w)));
+  padding: 0 calc(32 * var(--w));
+  border-radius: 99px;
+  border: none;
+  background: var(--cream);
+  color: var(--dark);
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: max(14px, calc(16 * var(--w)));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  transition: opacity 0.3s ease, background 0.3s ease, transform 0.2s ease;
+}
+#buy:disabled { opacity: 0.38; cursor: not-allowed; }
+#buy:not(:disabled):hover { transform: scale(1.03); }
+#buy.added { background: #8fa8a3; opacity: 1; }
+#buy .price {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+/* ================= SECTION 5: POPULAR PRODUCTS ================= */
+#popular {
+  position: relative;
+  background: var(--cream);
+  color: var(--ink);
+  padding: calc(96 * var(--w)) calc(42 * var(--w)) calc(110 * var(--w));
+}
+.pop-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: calc(40 * var(--w));
+}
+.pop-head {
+  font-size: calc(68 * var(--w));
+  line-height: 0.92;
+}
+.pop-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: calc(14 * var(--w));
+  line-height: 1.45;
+  max-width: 340px;
+  opacity: 0.75;
+}
+.pop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(20 * var(--w));
+}
+.pop-card {
+  position: relative;
+  background: #fff;
+  border-radius: calc(22 * var(--w));
+  padding: calc(26 * var(--w));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  border: 1px solid rgba(28, 26, 31, 0.08);
+  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+}
+.pop-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 22px 36px -18px rgba(28, 26, 31, 0.22);
+}
+.pop-badge {
+  align-self: flex-start;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: var(--tag-bg, #f0e8e0);
+  color: var(--ink);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pop-visual {
+  height: calc(130 * var(--w));
+  min-height: 96px;
+  border-radius: 16px;
+  background: var(--bg, #f6efe8);
+  display: grid;
+  place-items: center;
+  font-family: 'Unbounded', sans-serif;
+  font-weight: 900;
+  font-size: clamp(18px, calc(22 * var(--w)), 28px);
+  color: var(--fg, #1c1a1f);
+  letter-spacing: -0.02em;
+  text-align: center;
+  padding: 12px;
+  overflow: hidden;
+}
+.pop-visual img {
+  max-width: 92%;
+  max-height: 92%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgba(28, 26, 31, 0.18));
+}
+.where-box {
+  margin-top: calc(56 * var(--w));
+  padding: calc(32 * var(--w));
+  border-radius: calc(24 * var(--w));
+  background: #fff;
+  border: 1px solid rgba(28, 26, 31, 0.08);
+}
+.where-title {
+  font-size: clamp(22px, calc(30 * var(--w)), 36px);
+  margin-bottom: 10px;
+}
+.where-desc {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  opacity: 0.72;
+  margin-bottom: 20px;
+}
+.where-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.where-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 99px;
+  background: var(--cream);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform 0.2s var(--ease), background 0.2s ease, color 0.2s ease;
+}
+.where-chip:hover {
+  transform: translateY(-2px);
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* ================= MINIMAL EDITORIAL PRICE CAPTION ABOVE HERO BAR ================= */
+#infoBar {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 318 * var(--u));
+  transform: translate(-50%, -8px);
+  opacity: 0;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  transition: transform 600ms var(--ease), opacity 600ms ease 400ms;
+}
+#infoBar.in {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.ib-name {
+  font-weight: 500;
+  opacity: 0.78;
+}
+.ib-price {
+  font-weight: 700;
+  color: var(--ink);
+}
+.ib-stores {
+  font-size: 11px;
+  opacity: 0.72;
+  color: var(--ink);
+  text-decoration: none;
+  border-left: 1px solid rgba(28, 26, 31, 0.18);
+  padding-left: 10px;
+}
+.ib-stores:hover { opacity: 1; text-decoration: underline; }
+
+@media (max-width: 819px) {
+  #infoBar {
+    top: 72px;
+    padding: 5px 12px;
+    gap: 8px;
+    font-size: 10.5px;
+  }
+  .ib-stores { display: none; }
+}
+.pop-title {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: clamp(17px, calc(19 * var(--w)), 22px);
+  line-height: 1.2;
+}
+.pop-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 4px;
+}
+.pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.pop-avail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.av-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(34, 139, 87, 0.12);
+  color: #166534;
+}
+.av-chip.no {
+  background: rgba(185, 28, 28, 0.10);
+  color: #991b1b;
+}
+.pop-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: calc(28 * var(--w));
+}
+.pop-tab {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(28, 26, 31, 0.16);
+  background: transparent;
+  color: var(--ink);
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.pop-tab.active, .pop-tab:hover {
+  background: var(--ink);
+  color: var(--cream);
+  border-color: var(--ink);
+}
+.pop-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 500;
+  font-size: clamp(16px, calc(18 * var(--w)), 21px);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pop-old {
+  font-size: 0.78em;
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.pop-disc {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #dc2626;
+  color: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+.pop-btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 99px;
+  border: none;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease), background 0.25s ease;
+}
+.pop-btn:hover { transform: scale(1.05); }
+.pop-btn.ok { background: #8fa8a3; color: var(--ink); }
+
+@media (max-width: 819px) {
+  #popular { padding: 64px 20px 110px; }
+  .pop-top { flex-direction: column; align-items: flex-start; margin-bottom: 24px; }
+  .pop-head { font-size: 40px; }
+  .pop-sub { font-size: 13px; }
+  .pop-grid { grid-template-columns: 1fr; gap: 14px; }
+  .pop-card { border-radius: 18px; padding: 20px; }
+}
+
+/* ================= RESPONSIVE (< 820px) ================= */
+@media (max-width: 819px) {
+  #nav {
+    height: 64px;
+    padding: 0 16px;
+  }
+  .nav-mark { width: 32px; height: 32px; }
+  .nav-word { font-size: 14px; }
+  .nav-off { display: none; }
+  .nav-basket { width: 38px; height: 34px; }
+  .nav-cta { height: 34px; padding: 0 14px; font-size: 13px; }
+  .nav-pill {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.55);
+    border-color: rgba(28, 26, 31, 0.14);
+    padding: 4px;
+  }
+  .nav-link { height: 34px; padding: 0 14px; font-size: 13.5px; display: inline-flex; align-items: center; }
+  .nav-hi { top: 4px; bottom: 4px; }
+
+  .rings {
+    width: 1500px;
+    height: 1500px;
+    background: repeating-radial-gradient(circle, rgba(255,255,255,.13) 0, rgba(255,255,255,.02) 30px, rgba(255,255,255,.13) 60px);
+  }
+  .bit[data-idx="1"], .bit[data-idx="3"], .bit[data-idx="4"] { display: none; }
+  #title {
+    top: auto;
+    bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+    font-size: clamp(36px, 11vw, 58px);
+    white-space: normal;
+    width: calc(100vw - 36px);
+  }
+  #play {
+    top: auto;
+    bottom: calc(195px + env(safe-area-inset-bottom, 0px));
+    width: 48px;
+    height: 48px;
+    transform: translateX(-50%);
+  }
+  #play:hover { transform: translateX(-50%) scale(1.08); }
+  #play svg { width: 18px; height: 18px; }
+  #count {
+    top: 76px;
+    right: 14px;
+    font-size: 56px;
+  }
+  #auto {
+    top: 142px;
+    right: 16px;
+  }
+
+  .in-frame { width: 390px; height: 780px; }
+  .in-head { left: 16px; top: 84px; font-size: 38px; max-width: 358px; }
+  .in-head.small-word { font-size: 30px; }
+  .in-num { left: 0; top: 250px; width: 390px; font-size: 210px; }
+  #inBar { left: 115px; top: 200px; width: 160px; height: 336px; }
+  .in-icons {
+    left: 50%;
+    top: auto;
+    bottom: 118px;
+    transform: translateX(-50%);
+    grid-template-columns: repeat(4, 52px);
+    gap: 8px;
+  }
+  .in-ic { width: 52px; height: 52px; }
+  .in-ic svg { width: 22px; height: 22px; }
+  .in-cap {
+    left: 16px;
+    right: 16px;
+    top: auto;
+    bottom: 64px;
+    text-align: center;
+    font-size: 11.5px;
+  }
+
+  #shop { padding: 64px 20px 64px; }
+  .shop-head { font-size: 52px; }
+  .shop-cap {
+    position: static;
+    margin-top: 16px;
+    font-size: 13.5px;
+  }
+  .cards {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 14px;
+    margin-top: 28px;
+    padding-bottom: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .card {
+    flex: 0 0 min(68vw, 300px);
+    height: min(108vw, 440px);
+    border-radius: 18px;
+    scroll-snap-align: center;
+  }
+  .card-name { top: 20px; font-size: 22px; }
+  .card .pk { width: 31%; height: 60%; top: 28%; }
+  .card-add { width: 44px; height: 44px; right: 14px; bottom: 14px; }
+
+  #range { padding: 64px 20px 110px; }
+  .range-head { font-size: 40px; }
+  .box3 { width: 42px; height: 42px; border-radius: 9px; }
+  .glow, .slots {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(100%, 360px);
+    height: min(100vw - 40px, 360px);
+    margin: 24px auto 0;
+  }
+  .slots { margin-top: calc(-1 * min(100vw - 40px, 360px)); }
+  .slot { width: 90px; height: 130px; }
+  .slot-bar { width: 52px; height: 110px; }
+  .slot.filled .slot-x { transform: translateY(-64px) scale(0.85); }
+  .thumbs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin-top: 24px;
+  }
+  .thumb { width: 100%; gap: 6px; }
+  .thumb-box { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+  .thumb-spr { width: 36%; height: 76%; }
+  .thumb-lbl { font-size: 9px; }
+  #buy { width: 100%; margin-top: 24px; }
+}
+
+@media (max-width: 359px) {
+  .nav-word { display: none; }
+  .nav-link { padding: 0 11px; font-size: 13px; }
+  .thumb-lbl { font-size: 8px; }
+  .range-head { font-size: 36px; }
+  .glow, .slots { width: 88%; }
+}
+
+@media (max-width: 819px) and (orientation: landscape) {
+  #title { bottom: 12px; font-size: 34px; }
+  #play { bottom: 60px; }
+  #count { font-size: 40px; }
+}
+
+@media (min-width: 820px) and (max-height: 560px) {
+  #count { top: 72px; right: 24px; font-size: 52px; }
+  #auto { top: 136px; right: 26px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+</style>
+</head>
+<body class="locked">
+
+<!-- 3D WebGL Canvas -->
+<canvas id="gl"></canvas>
+<canvas id="fxCanvas"></canvas>
+
+<!-- Intro -->
+<div id="intro">
+  <canvas id="introCanvas"></canvas>
+  <button id="skipIntro" type="button">Пропустити</button>
+  <div id="introLogo">
+    <div class="logo-mark-lg">
+      <svg viewBox="0 0 40 40" width="54%" height="54%"><path d="M7 27 L16 12 L22 21 L26 16 L33 27 Z" fill="#f0e8e0"/></svg>
+    </div>
+    <div class="logo-word-lg">ROSHEN</div>
+  </div>
+</div>
+
+<!-- Navigation -->
+<header id="nav">
+  <a href="#flavors" class="nav-brand">
+    <span class="nav-mark">
+      <svg viewBox="0 0 40 40" width="56%" height="56%"><path d="M7 27 L16 12 L22 21 L26 16 L33 27 Z"/></svg>
+    </span>
+    <span class="nav-word">ROSHEN</span>
+  </a>
+  <nav class="nav-pill" aria-label="Навігація">
+    <div class="nav-hi" id="navHi"></div>
+    <a href="#flavors" class="nav-link active" data-sec="flavors">Смаки</a>
+    <a href="#inside" class="nav-link" data-sec="inside">Склад</a>
+    <a href="#shop" class="nav-link" data-sec="shop">Плитки</a>
+    <a href="#range" class="nav-link" data-sec="range">Набір</a>
+  </nav>
+  <div class="nav-right">
+    <a href="#range" class="nav-chip nav-off">-15%</a>
+    <button type="button" class="nav-chip nav-basket" id="basketBtn" aria-label="Кошик">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.2 11H7.2L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+      <span class="cart-badge" id="cartBadge">0</span>
+    </button>
+    <a href="#range" class="nav-cta">Замовити</a>
+  </div>
+</header>
+
+<!-- Section 1: Hero -->
+<section id="flavors">
+  <div class="reveal" id="reveal"></div>
+  <div class="rings" id="rings"></div>
+  <div class="bits" id="bits"></div>
+  <div class="arc" id="arc"></div>
+
+  <!-- Live Price & Where to Buy Bar right above the center 3D bar -->
+  <div id="infoBar" aria-live="polite">
+    <span class="ib-name" id="ibName">Молочний · 90 Г</span>
+    <span class="ib-price" id="ibPrice">54 ₴</span>
+    <a class="ib-stores" id="ibStores" href="#popular">Де купити: ROSHEN · Сільпо · АТБ · VARUS · NOVUS</a>
+  </div>
+
+  <button id="play" type="button" aria-label="Наступний смак">
+    <svg viewBox="0 0 20 20" fill="none" stroke="#1c1a1f" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10h12M11 5l5 5-5 5"/>
+    </svg>
+  </button>
+
+  <h1 id="title" class="disp" aria-live="polite"></h1>
+  <div id="count" class="disp">02</div>
+
+  <button id="auto" type="button" aria-pressed="true">
+    <span class="auto-ring" id="autoIcon">
+      <svg viewBox="0 0 14 14" width="10" height="10" fill="#fff"><rect x="2.5" y="2" width="3" height="10" rx="1"/><rect x="8.5" y="2" width="3" height="10" rx="1"/></svg>
+    </span>
+    <span class="auto-lbl">АВТО</span>
+  </button>
+</section>
+
+<!-- Section 2: Inside (Pinned) -->
+<section id="inside">
+  <div class="pin">
+    <div class="in-dark" id="inDark"></div>
+    <div class="in-frame" id="inBackFrame">
+      <div class="in-num disp" id="inNum">01</div>
+      <div id="inBar"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Section 2 Front Layer (above WebGL canvas) -->
+<div id="inFront">
+  <div class="in-frame" id="inFrontFrame">
+    <h2 class="in-head disp" id="inHead">СПРАВЖНЄ<br>КАКАО</h2>
+    <div class="in-icons" id="inIcons">
+      <button type="button" class="in-ic active" data-step="0" aria-label="Крок 1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+      </button>
+      <button type="button" class="in-ic" data-step="1" aria-label="Крок 2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><circle cx="16" cy="8" r="2.2"/><circle cx="8" cy="16" r="2.2"/><circle cx="16" cy="16" r="2.2"/></svg>
+      </button>
+      <button type="button" class="in-ic" data-step="2" aria-label="Крок 3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+      </button>
+      <button type="button" class="in-ic" data-step="3" aria-label="Крок 4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </button>
+    </div>
+    <p class="in-cap" id="inCap">Відбірні какао-боби.<br>Ніжна текстура.</p>
+  </div>
+  <div id="storm"></div>
+</div>
+
+<!-- Section 3: Shop -->
+<section id="shop">
+  <h2 class="shop-head disp" id="shopHead">
+    <span class="line-mask"><span class="line-inner">ОБЕРИ</span></span>
+    <span class="line-mask"><span class="line-inner">ПЛИТКУ</span></span>
+  </h2>
+  <p class="shop-cap" id="shopCap">П'ять культових смаків.<br>Незмінна якість ROSHEN.<br>Обери свій (або всі одразу).</p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<!-- Section 4: Builder -->
+<section id="range">
+  <h2 class="range-head disp" id="rangeHead">
+    <span class="line-mask"><span class="line-inner">ЗБЕРИ НАБІР</span></span>
+    <span class="line-mask"><span class="line-inner">ІЗ <span class="box3">3</span> ПЛИТОК</span></span>
+    <span class="line-mask"><span class="line-inner">ТА ЗАОЩАДЬ 35 ₴</span></span>
+  </h2>
+  <div class="glow" id="glow"></div>
+  <div class="slots" id="slots"></div>
+  <div class="thumbs" id="thumbs"></div>
+  <button type="button" id="buy" disabled>Обери ще 3</button>
+</section>
+
+<!-- Section 5: Full Roshen Lineup (Chocolate, XXL, Gummies, Cakes, Candies) & Store Availability -->
+<section id="popular">
+  <div class="pop-top">
+    <h2 class="pop-head disp">УСІ СМАКИ<br>ROSHEN</h2>
+    <p class="pop-sub">Шоколад, великі плитки XXL, желейки Yummi Gummi, торти та цукерки з наявністю по магазинах України.</p>
+  </div>
+  <div class="pop-tabs" id="popTabs">
+    <button type="button" class="pop-tab active" data-cat="all">Усі</button>
+    <button type="button" class="pop-tab" data-cat="xxl">XXL 275–295 г</button>
+    <button type="button" class="pop-tab" data-cat="choc">Шоколад</button>
+    <button type="button" class="pop-tab" data-cat="gummy">Желейки</button>
+    <button type="button" class="pop-tab" data-cat="cake">Торти</button>
+    <button type="button" class="pop-tab" data-cat="candy">Цукерки</button>
+  </div>
+  <div class="pop-grid" id="popGrid"></div>
+
+  <div class="where-box">
+    <h3 class="where-title disp">ДЕ КУПИТИ ШОКОЛАД ROSHEN</h3>
+    <p class="where-desc">Офіційні фірмові магазини та найбільші мережі супермаркетів по всій Україні:</p>
+    <div class="where-list">
+      <a class="where-chip" href="https://roshenstores.com" target="_blank" rel="noopener">Фірмові магазини ROSHEN (roshenstores.com) ↗</a>
+      <a class="where-chip" href="https://silpo.ua" target="_blank" rel="noopener">Сільпо ↗</a>
+      <a class="where-chip" href="https://www.atbmarket.com" target="_blank" rel="noopener">АТБ-Маркет ↗</a>
+      <a class="where-chip" href="https://varus.ua" target="_blank" rel="noopener">VARUS ↗</a>
+      <a class="where-chip" href="https://novus.online" target="_blank" rel="noopener">NOVUS ↗</a>
+      <a class="where-chip" href="https://rozetka.com.ua" target="_blank" rel="noopener">ROZETKA ↗</a>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ===================== DATA & CONSTANTS ===================== */
+const SW = 4760, SH = 1520;
+const BH = (849 + 8) / (403 + 8); // ~2.085
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const FLAVORS = [
+  {
+    id: 0,
+    img: 'assets/0_hazelnut.png',
+    price: '68 ₴',
+    availText: 'Є: ROSHEN · Сільпо · АТБ · VARUS',
+    name: 'Лісовий горіх',
+    lines: ['ЛІСОВИЙ', 'ГОРІХ'],
+    color: '#b8926f',
+    dark: '#4a2e19',
+    accent: '#e8c496',
+    box: [98, 145, 403, 849],
+    bit: 1,
+    weight: '90 Г',
+    sub: 'З ЦІЛЬНИМ ФУНДУКОМ',
+    cal: '575 ккал', prot: '8.0 г', fat: '39.5 г', carb: '42.0 г', fib: '5.2 г', sug: '37.5 г', salt: '0.18 г',
+    ing: 'Цукор, ядра горіхів фундука смажені цілі (20%), какао-масло, молоко сухе незбиране, какао терте, соєвий лецитин, ванілін.'
+  },
+  {
+    id: 1,
+    img: 'assets/1_milk.png',
+    price: '45 ₴',
+    availText: 'Знижка -17% в АТБ · Є: ROSHEN · Сільпо · NOVUS',
+    name: 'Молочний',
+    lines: ['КЛАСИЧНИЙ', 'МОЛОЧНИЙ'],
+    color: '#8ba4cb',
+    dark: '#223554',
+    accent: '#dce8fa',
+    box: [620, 145, 402, 849],
+    bit: 0,
+    weight: '90 Г',
+    sub: '30% КАКАО-ПРОДУКТІВ',
+    cal: '535 ккал', prot: '7.2 г', fat: '31.4 г', carb: '55.8 г', fib: '2.4 г', sug: '52.1 г', salt: '0.22 г',
+    ing: 'Цукор, какао-масло, молоко сухе незбиране, какао терте, молоко сухе знежирене, жир молочний, соєвий лецитин, ванілін.'
+  },
+  {
+    id: 2,
+    img: 'assets/2_caramel.png',
+    price: '49 ₴',
+    availText: 'Знижка -17% у Сільпо · Є: ROSHEN · АТБ · VARUS',
+    name: 'Карамель',
+    lines: ['СОЛОНА', 'КАРАМЕЛЬ'],
+    color: '#d4ad6a',
+    dark: '#573b10',
+    accent: '#fff0c7',
+    box: [1137, 145, 402, 849],
+    bit: 2,
+    weight: '90 Г',
+    sub: 'LACMI З КАРАМЕЛЛЮ',
+    cal: '525 ккал', prot: '6.1 г', fat: '29.8 г', carb: '56.4 г', fib: '1.8 г', sug: '48.0 г', salt: '0.35 г',
+    ing: 'Молочний шоколад, карамельна начинка (цукор, патока, молоко згущене, вершкове масло, морська сіль), какао-масло, ванілін.'
+  },
+  {
+    id: 3,
+    img: 'assets/3_dark.png',
+    price: '72 ₴',
+    availText: 'Є: ROSHEN · Сільпо · NOVUS (в АТБ немає)',
+    name: 'Чорний Brut',
+    lines: ['ЧОРНИЙ', 'BRUT 80%'],
+    color: '#847370',
+    dark: '#261c1a',
+    accent: '#d9c5b2',
+    box: [1661, 145, 402, 849],
+    bit: 3,
+    weight: '85 Г',
+    sub: 'EXTRA DARK 80% КАКАО',
+    cal: '558 ккал', prot: '9.8 г', fat: '42.6 г', carb: '24.5 г', fib: '11.2 г', sug: '18.0 г', salt: '0.05 г',
+    ing: 'Какао терте, цукор, какао-порошок зі зниженим вмістом жиру, какао-масло, емульгатор соєвий лецитин, натуральна ваніль.'
+  },
+  {
+    id: 4,
+    img: 'assets/4_strawberry.png',
+    price: '59 ₴',
+    availText: 'Є: ROSHEN · Сільпо · VARUS (в АТБ немає)',
+    name: 'Полуниця',
+    lines: ['НІЖНА', 'ПОЛУНИЦЯ'],
+    color: '#d693a6',
+    dark: '#591c2e',
+    accent: '#ffe0e8',
+    box: [2184, 145, 403, 849],
+    bit: 4,
+    weight: '90 Г',
+    sub: 'LACMI ПОЛУНИЧНА',
+    cal: '510 ккал', prot: '5.8 г', fat: '27.4 г', carb: '57.6 г', fib: '1.9 г', sug: '51.2 г', salt: '0.19 г',
+    ing: 'Молочна шоколадна маса, вершково-кремова та фруктово-желейна начинка з полуницею, полуничне пюре, соєвий лецитин, ванілін.'
+  },
+  {
+    id: 5,
+    img: 'assets/5_gummy.png',
+    price: '31 ₴',
+    availText: 'Знижка -18% у VARUS · Є: ROSHEN · Сільпо · АТБ',
+    name: 'Желейки Yummi',
+    lines: ['ЖЕЛЕЙКИ', 'YUMMI GUMMI'],
+    color: '#e0a972',
+    dark: '#6b2810',
+    accent: '#fff1d6',
+    box: [2706, 145, 402, 849],
+    bit: 5,
+    weight: '100 Г',
+    sub: 'ЖЕЛЕЙНІ ЦУКЕРКИ З СОКОМ',
+    cal: '330 ккал', prot: '6.2 г', fat: '0.2 г', carb: '76.0 г', fib: '0.5 г', sug: '54.0 г', salt: '0.08 г',
+    ing: 'Патока, цукор, желатин, концентрований полуничний сік, лимонна та молочна кислоти, натуральні барвники та ароматизатори.'
+  },
+  {
+    id: 6,
+    img: 'assets/6_cake.png',
+    cropSingleCake: true,
+    price: '315 ₴',
+    availText: 'Знижка -9% у ROSHEN · Є: Сільпо · NOVUS (в АТБ немає)',
+    name: 'Торт Київський',
+    lines: ['ТОРТ', 'КИЇВСЬКИЙ'],
+    color: '#c4a488',
+    dark: '#422512',
+    accent: '#f7eadc',
+    box: [3228, 145, 402, 849],
+    bit: 0,
+    weight: '450 Г',
+    sub: 'ЛЕГЕНДАРНИЙ ТОРТ ROSHEN',
+    cal: '490 ккал', prot: '6.8 г', fat: '28.5 г', carb: '52.0 г', fib: '2.1 г', sug: '44.0 г', salt: '0.15 г',
+    ing: 'Цукор, масло вершкове, ядра горіхів фундука смажені подрібнені, білок яєчний, борошно пшеничне, молоко згущене, какао-порошок, коньяк.'
+  },
+  {
+    id: 7,
+    img: 'assets/7_gummy_sheep.png',
+    price: '38 ₴',
+    availText: 'Знижка -15% у Сільпо · Є: ROSHEN · АТБ · VARUS',
+    name: 'Yummi Fluffy Sheep',
+    lines: ['YUMMI', 'FLUFFY SHEEP'],
+    color: '#9ec4d6',
+    dark: '#1c3e52',
+    accent: '#e6f6ff',
+    box: [3750, 145, 402, 849],
+    bit: 5,
+    weight: '100 Г',
+    sub: 'МАРШМЕЛОУ ТА ЖЕЛЕЙКИ',
+    cal: '335 ккал', prot: '5.5 г', fat: '0.1 г', carb: '78.0 г', fib: '0.2 г', sug: '58.0 г', salt: '0.06 г',
+    ing: 'Патока, цукор, желатин, фруктові соки, регулятор кислотності лимонна кислота, натуральні барвники та ароматизатори.'
+  },
+  {
+    id: 8,
+    img: 'assets/8_gummy_carrot.png',
+    price: '39 ₴',
+    availText: 'Є: ROSHEN · Сільпо · VARUS (в АТБ немає)',
+    name: 'Yummi Carrot Farm',
+    lines: ['YUMMI', 'CARROT FARM'],
+    color: '#e5a773',
+    dark: '#632c0a',
+    accent: '#ffeedb',
+    box: [4272, 145, 402, 849],
+    bit: 5,
+    weight: '100 Г',
+    sub: 'ЖЕЛЕЙНІ ЦУКЕРКИ З СОКОМ',
+    cal: '328 ккал', prot: '6.0 г', fat: '0.2 г', carb: '75.5 г', fib: '0.4 г', sug: '53.0 г', salt: '0.07 г',
+    ing: 'Патока, цукор, желатин, концентрований апельсиновий та морквяний сік, лимонна кислота, натуральні ароматизатори.'
+  }
+];
+
+const BITS = [
+  [650, 1090, 340, 305],  // 0: milk choc + cream
+  [110, 1125, 280, 255],  // 1: hazelnuts + choc
+  [1175, 1110, 320, 285], // 2: caramel cubes
+  [1680, 1085, 380, 305], // 3: cocoa beans + dark choc
+  [2280, 1095, 250, 295], // 4: strawberries
+  [2760, 1095, 300, 295], // 5: colorful Yummi Gummi jellies
+  [3260, 1095, 260, 295], // 6: orange carrots for Carrot Farm
+  [3720, 1095, 280, 280]  // 7: crunchy dark/golden cookie pieces
+];
+
+const STEPS = [
+  { head: 'СПРАВЖНЄ<br>КАКАО', cap: 'Відбірні какао-боби.<br>Ніжна текстура.', ry: 0 },
+  { head: 'ЧИСТИЙ<br>СКЛАД', cap: 'Справжні інгредієнти.<br>Без компромісів.', ry: 180 },
+  { head: 'СВІЖА<br>ПЛИТКА', cap: 'Коншування 24 години.<br>Запаковано в день відливу.', ry: 360 },
+  { head: '', cap: 'Культовий смак ROSHEN.<br>Створено в Україні.', ry: 720 }
+];
+
+const HERO_BITS_SPEC = [
+  { x: .12, y: .20, s: 120, r: -18, bit: 0 },
+  { x: .86, y: .18, s: 96,  r: 22,  bit: 2 },
+  { x: .07, y: .74, s: 84,  r: 12,  bit: 3 },
+  { x: .655, y: .15, s: 78, r: -10, bit: 4 },
+  { x: .205, y: .885, s: 70, r: 30, bit: 1 }
+];
+
+const ARC_SLOTS = [
+  { dx: 0,   dy: 0,   h: 430, rz: 0,  ry: 0  },
+  { dx: 245, dy: 24,  h: 330, rz: 4,  ry: 16 },
+  { dx: 452, dy: 44,  h: 312, rz: 8,  ry: 26 },
+  { dx: 660, dy: 80,  h: 296, rz: 12, ry: 34 },
+  { dx: 860, dy: 118, h: 280, rz: 15, ry: 40 }
+];
+
+/* ===================== HELPERS ===================== */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const sineEase = t => -(Math.cos(Math.PI * t) - 1) / 2;
+const mod5 = n => ((n % FLAVORS.length) + FLAVORS.length) % FLAVORS.length;
+
+function cubicBezier(x1, y1, x2, y2) {
+  return t => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let u = t;
+    for (let i = 0; i < 6; i++) {
+      const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+      const dx = 3 * (1 - u) * (1 - u) * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2);
+      if (Math.abs(dx) < 1e-5) break;
+      u = clamp(u - (x - t) / dx, 0, 1);
+    }
+    return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+  };
+}
+const glideCurve = cubicBezier(.25, .75, .2, 1);
+const enterCurve = cubicBezier(.16, 1, .3, 1);
+
+function setSpriteStyle(el, box, pad = 0) {
+  const x = box[0] - pad, y = box[1] - pad, w = box[2] + 2 * pad, h = box[3] + 2 * pad;
+  el.style.backgroundSize = `${(SW / w) * 100}% ${(SH / h) * 100}%`;
+  el.style.backgroundPosition = `${(x / (SW - w)) * 100}% ${(y / (SH - h)) * 100}%`;
+}
+
+function mixHex(hex1, hex2, weight) {
+  const p = h => {
+    if (h.startsWith('rgb')) {
+      const m = h.match(/\d+/g);
+      return m ? [+m[0], +m[1], +m[2]] : [140, 140, 140];
+    }
+    return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+  };
+  const a = p(hex1), b = p(hex2);
+  const r = Math.round(lerp(a[0], b[0], weight));
+  const g = Math.round(lerp(a[1], b[1], weight));
+  const bl = Math.round(lerp(a[2], b[2], weight));
+  return '#' + [r, g, bl].map(v => clamp(v, 0, 255).toString(16).padStart(2, '0')).join('');
+}
+
+/* ===================== REAL ROSHEN PACKAGING SPRITE SHEET ===================== */
+const STUDIO_SHEET_URL = 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261116_132032_30242d8c-5062-4d60-8a3d-238f0a2ff788.png&w=2200&q=85';
+
+function loadImage(src, cors = false) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+
+function getOpaqueBounds(img) {
+  const tc = document.createElement('canvas');
+  tc.width = img.naturalWidth;
+  tc.height = img.naturalHeight;
+  const tctx = tc.getContext('2d');
+  tctx.drawImage(img, 0, 0);
+  const { data, width, height } = tctx.getImageData(0, 0, tc.width, tc.height);
+  let minX = width, minY = height, maxX = 0, maxY = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 20) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return maxX > minX
+    ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 }
+    : { x: 0, y: 0, w: width, h: height };
+}
+
+async function generateRoshenSheet() {
+  const c = document.createElement('canvas');
+  c.width = SW;
+  c.height = SH;
+  const ctx = c.getContext('2d');
+
+  const imgs = await Promise.all(FLAVORS.map(f => loadImage(f.img).catch(() => null)));
+
+  // Draw 5 real Roshen wrappers (only rotate landscape bars -90deg; keep portrait bars upright)
+  FLAVORS.forEach((f, idx) => {
+    const [bx, by, bw, bh] = f.box;
+    const img = imgs[idx];
+    ctx.save();
+    if (img) {
+      let b = getOpaqueBounds(img);
+      if (f.cropSingleCake) {
+        // Crop cleanly to the single whole cake on the right half
+        b = { x: b.x + Math.round(b.w * 0.42), y: b.y + Math.round(b.h * 0.14), w: Math.round(b.w * 0.56), h: Math.round(b.h * 0.72) };
+      }
+      ctx.translate(bx + bw / 2, by + bh / 2);
+      if (!f.cropSingleCake && b.w > b.h) {
+        const scale = Math.min(bh / b.w, bw / b.h);
+        const dw = b.w * scale;
+        const dh = b.h * scale;
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(img, b.x, b.y, b.w, b.h, -dw / 2, -dh / 2, dw, dh);
+      } else {
+        const scale = Math.min(bw / b.w, bh / b.h);
+        const dw = b.w * scale;
+        const dh = b.h * scale;
+        ctx.drawImage(img, b.x, b.y, b.w, b.h, -dw / 2, -dh / 2, dw, dh);
+      }
+    } else {
+      ctx.fillStyle = f.color;
+      ctx.fillRect(bx, by, bw, bh);
+    }
+    ctx.restore();
+  });
+
+  // Draw studio-photographed real ingredient bits onto row 2!
+  const [studioImg, fxChocImg, fxCookieImg, fxGummyImg] = await Promise.all([
+    loadImage(STUDIO_SHEET_URL, true).catch(() => null),
+    loadImage('assets/fx_choc.png').catch(() => null),
+    loadImage('assets/fx_cookie.png').catch(() => null),
+    loadImage('assets/fx_gummy.png').catch(() => null)
+  ]);
+  const scaleX = studioImg ? studioImg.naturalWidth / 2688 : 1;
+  const scaleY = studioImg ? studioImg.naturalHeight / 1520 : 1;
+
+  const drawContain = (img, bx, by, bw, bh) => {
+    const sc = Math.min(bw / img.naturalWidth, bh / img.naturalHeight);
+    const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+    ctx.drawImage(img, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+  };
+
+  BITS.forEach((b, idx) => {
+    const [bx, by, bw, bh] = b;
+    if ((idx === 0 || idx === 3) && fxChocImg) {
+      drawContain(fxChocImg, bx, by, bw, bh);
+    } else if (idx === 5 && fxGummyImg) {
+      drawContain(fxGummyImg, bx, by, bw, bh);
+    } else if (idx === 7 && fxCookieImg) {
+      drawContain(fxCookieImg, bx, by, bw, bh);
+    } else if (studioImg && (idx === 2 || idx === 4)) {
+      const srcBox = BITS[idx];
+      ctx.drawImage(
+        studioImg,
+        srcBox[0] * scaleX, srcBox[1] * scaleY, srcBox[2] * scaleX, srcBox[3] * scaleY,
+        bx, by, bw, bh
+      );
+    } else {
+      drawIngredientArt(ctx, idx, bx + bw / 2, by + bh / 2, 1.0);
+    }
+  });
+
+  return c;
+}
+
+function drawIngredientArt(ctx, bitIdx, cx, cy, scale) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  if (bitIdx === 0) {
+    // Rich glossy 3D beveled milk chocolate chunks — zero white background!
+    const drawChunk = (x, y, w, h, rot) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      const baseG = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+      baseG.addColorStop(0, '#8d5530');
+      baseG.addColorStop(0.5, '#61341a');
+      baseG.addColorStop(1, '#3b1c0b');
+      ctx.fillStyle = baseG;
+      ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 14); ctx.fill();
+      // Beveled top face
+      const topG = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+      topG.addColorStop(0, '#a86b42');
+      topG.addColorStop(0.45, '#734022');
+      topG.addColorStop(1, '#4a2511');
+      ctx.fillStyle = topG;
+      ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 + 12, w - 24, h - 24, 9); ctx.fill();
+      // Glossy specular highlight
+      ctx.fillStyle = 'rgba(255,235,215,0.28)';
+      ctx.beginPath(); ctx.roundRect(-w / 2 + 16, -h / 2 + 16, (w - 32) * 0.65, 10, 5); ctx.fill();
+      ctx.restore();
+    };
+    drawChunk(-34, -18, 104, 92, -0.26);
+    drawChunk(44, 24, 96, 84, 0.28);
+  } else if (bitIdx === 1) {
+    // Rich photorealistic roasted hazelnuts (glossy shell + golden toasted kernel)
+    const drawHazelnut = (x, y, r, rot) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      // Warm toasted shell body
+      const bodyG = ctx.createRadialGradient(-r * 0.28, -r * 0.32, r * 0.1, 0, 0, r * 1.1);
+      bodyG.addColorStop(0, '#e5a866');
+      bodyG.addColorStop(0.45, '#a86026');
+      bodyG.addColorStop(0.82, '#6b3510');
+      bodyG.addColorStop(1, '#3e1c06');
+      ctx.fillStyle = bodyG;
+      ctx.beginPath();
+      ctx.moveTo(r * 1.05, 0);
+      ctx.bezierCurveTo(r * 0.95, -r * 0.85, -r * 0.65, -r * 0.92, -r * 0.92, 0);
+      ctx.bezierCurveTo(-r * 0.65, r * 0.92, r * 0.95, r * 0.85, r * 1.05, 0);
+      ctx.fill();
+      // Woody pale base cap
+      const capG = ctx.createRadialGradient(-r * 0.62, 0, 2, -r * 0.65, 0, r * 0.5);
+      capG.addColorStop(0, '#f3d7b0');
+      capG.addColorStop(0.7, '#d4a373');
+      capG.addColorStop(1, '#8c5a32');
+      ctx.fillStyle = capG;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.68, 0, r * 0.26, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisp studio specular highlight
+      ctx.fillStyle = 'rgba(255, 240, 215, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.12, -r * 0.32, r * 0.42, r * 0.14, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawHazelnut(-38, -24, 58, -0.35);
+    drawHazelnut(42, 26, 54, 0.42);
+  } else if (bitIdx === 2) {
+    // Salted caramel cubes
+    const cube = (x, y, s, rot) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      const g = ctx.createLinearGradient(-s/2, -s/2, s/2, s/2);
+      g.addColorStop(0, '#f5c76b'); g.addColorStop(0.5, '#c97e24'); g.addColorStop(1, '#7d4409');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(-s/2, -s/2, s, s, 16); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.roundRect(-s/2 + 12, -s/2 + 10, s * 0.55, s * 0.18, 6); ctx.fill();
+      ctx.restore();
+    };
+    cube(-36, -16, 96, -0.18);
+    cube(44, 24, 86, 0.24);
+    // Sea salt flakes
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    [[-12,-28],[28,-8],[52,18],[-46,24]].forEach(([x,y]) => {
+      ctx.fillRect(x, y, 8, 8);
+    });
+  } else if (bitIdx === 3) {
+    // Dark cocoa beans & 80% dark chocolate
+    ctx.fillStyle = '#241410';
+    ctx.rotate(-0.15);
+    ctx.beginPath(); ctx.roundRect(-110, -54, 110, 96, 12); ctx.fill();
+    ctx.fillStyle = '#3b221b';
+    ctx.beginPath(); ctx.roundRect(-94, -38, 78, 64, 8); ctx.fill();
+    // Cocoa bean
+    ctx.rotate(0.45);
+    const g = ctx.createRadialGradient(40, -10, 8, 55, 10, 70);
+    g.addColorStop(0, '#78442a'); g.addColorStop(1, '#2b140b');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(55, 10, 68, 42, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#170904'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.quadraticCurveTo(55, 22, 110, 18); ctx.stroke();
+  } else if (bitIdx === 4) {
+    // Ripe halved strawberry
+    ctx.rotate(-0.12);
+    const g = ctx.createRadialGradient(-10, -10, 10, 0, 10, 105);
+    g.addColorStop(0, '#ff4d6d'); g.addColorStop(0.65, '#c9184a'); g.addColorStop(1, '#800f2f');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, 96);
+    ctx.bezierCurveTo(-92, 48, -96, -54, 0, -68);
+    ctx.bezierCurveTo(96, -54, 92, 48, 0, 96);
+    ctx.fill();
+    // Seeds
+    ctx.fillStyle = '#ffe5b4';
+    [[-34,-18],[0,-26],[34,-18],[-42,14],[-14,10],[16,10],[42,14],[-20,44],[20,44],[0,64]].forEach(([x,y]) => {
+      ctx.beginPath(); ctx.ellipse(x, y, 4, 6, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    // Green leaves
+    ctx.fillStyle = '#388e3c';
+    ctx.beginPath();
+    ctx.moveTo(0, -64); ctx.lineTo(-44, -84); ctx.lineTo(-16, -58);
+    ctx.lineTo(0, -96); ctx.lineTo(16, -58); ctx.lineTo(44, -84); ctx.closePath(); ctx.fill();
+  } else if (bitIdx === 5) {
+    // Colorful glossy Yummi Gummi jellies
+    const jelly = (x, y, col, hi, rot) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.roundRect(-36, -42, 72, 84, 30); ctx.fill();
+      ctx.beginPath(); ctx.arc(-22, -40, 16, 0, Math.PI * 2); ctx.arc(22, -40, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hi;
+      ctx.beginPath(); ctx.ellipse(-12, -16, 10, 18, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    };
+    jelly(-44, -18, '#ff595e', 'rgba(255,255,255,0.45)', -0.25);
+    jelly(44, -10, '#ffca3a', 'rgba(255,255,255,0.5)', 0.25);
+    jelly(0, 42, '#8ac926', 'rgba(255,255,255,0.45)', 0.08);
+  } else if (bitIdx === 6) {
+    // Glossy orange carrots for Yummi Carrot Farm
+    ctx.rotate(-0.22);
+    const g = ctx.createLinearGradient(-40, -60, 40, 100);
+    g.addColorStop(0, '#ff9f1c'); g.addColorStop(0.55, '#f97316'); g.addColorStop(1, '#c2410c');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, 102);
+    ctx.bezierCurveTo(-48, 20, -56, -42, -32, -56);
+    ctx.quadraticCurveTo(0, -68, 32, -56);
+    ctx.bezierCurveTo(56, -42, 48, 20, 0, 102);
+    ctx.fill();
+    // Carrot ridges
+    ctx.strokeStyle = 'rgba(154,52,18,0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-26, -24); ctx.lineTo(12, -20);
+    ctx.moveTo(-18, 12); ctx.lineTo(18, 16);
+    ctx.moveTo(-10, 46); ctx.lineTo(10, 48);
+    ctx.stroke();
+    // Green leafy top
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.ellipse(-18, -78, 12, 28, -0.45, 0, Math.PI * 2);
+    ctx.ellipse(0, -84, 12, 32, 0, 0, Math.PI * 2);
+    ctx.ellipse(18, -78, 12, 28, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (bitIdx === 7) {
+    // Crunchy cookie & wafer chunks
+    ctx.rotate(-0.18);
+    const g = ctx.createRadialGradient(-12, -12, 10, 0, 0, 96);
+    g.addColorStop(0, '#e3b374'); g.addColorStop(0.7, '#b57b3c'); g.addColorStop(1, '#754616');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 88, 0, Math.PI * 2); ctx.fill();
+    // Chocolate chips on cookie
+    ctx.fillStyle = '#3b1e10';
+    [[-34,-28],[22,-36],[-42,18],[12,10],[42,-2],[-10,46],[36,36]].forEach(([x,y]) => {
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  ctx.restore();
+}
+
+/* ===================== THREE.JS 3D BAR SETUP ===================== */
+const glCanvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.1);
+keyLight.position.set(-0.6, 0.9, 1.4);
+scene.add(keyLight);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 10, 8000);
+let vw = window.innerWidth, vh = window.innerHeight, camD = 1500;
+
+function updateCamera() {
+  vw = window.innerWidth;
+  vh = window.innerHeight;
+  const pr = Math.min(window.devicePixelRatio || 1, vw < 820 ? 1.75 : 2);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(vw, vh, false);
+  glCanvas.style.height = vh + 'px';
+  camD = clamp(1500 * Math.min(vw / 1440, vh / 900), 1000, 2200);
+  camera.aspect = vw / vh;
+  camera.fov = (2 * Math.atan((vh / 2) / camD) * 180) / Math.PI;
+  camera.far = 4 * camD;
+  camera.position.set(0, 0, camD);
+  camera.updateProjectionMatrix();
+}
+updateCamera();
+
+// Shared Pillow Wrapper Geometry
+function createWrapperGeometries() {
+  const CR = 0.062;
+  const makeSide = (isBack) => {
+    const g = new THREE.PlaneGeometry(1, BH, 30, 64);
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const u = uv.getX(i);
+      const v = uv.getY(i);
+      const ex = Math.abs(2 * u - 1);
+      const ev = Math.min(v, 1 - v);
+      let z;
+      if (ev < CR) {
+        z = 0.006 + 0.006 * Math.abs(Math.sin(u * Math.PI * 34));
+      } else {
+        const across = Math.pow(Math.max(0, 1 - Math.pow(ex, 2.6)), 0.62);
+        const along = Math.pow(clamp((ev - CR) / 0.11, 0, 1), 0.7);
+        z = 0.012 + 0.118 * across * along + 0.004 * Math.sin(23 * u + 31 * v) * across;
+      }
+      pos.setZ(i, isBack ? -z : z);
+      if (isBack) uv.setX(i, 1 - u);
+    }
+    if (isBack) {
+      const idx = g.index;
+      for (let i = 0; i < idx.count; i += 3) {
+        const b = idx.getX(i + 1), c = idx.getX(i + 2);
+        idx.setX(i + 1, c);
+        idx.setX(i + 2, b);
+      }
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  return { front: makeSide(false), back: makeSide(true) };
+}
+const barGeos = createWrapperGeometries();
+
+// Soft contact shadow texture
+function createShadowTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 256, 16, 128, 256, 120);
+  g.addColorStop(0, 'rgba(30, 18, 40, .55)');
+  g.addColorStop(0.55, 'rgba(30, 18, 40, .24)');
+  g.addColorStop(1, 'rgba(30, 18, 40, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 512);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const shadowGeo = new THREE.PlaneGeometry(1.25, 1.04 * BH);
+const shadowTex = createShadowTex();
+
+const frontTextures = [];
+const backTextures = [];
+
+function buildBarTextures(sheetCanvas) {
+  FLAVORS.forEach(f => {
+    const [bx, by, bw, bh] = f.box;
+    const W = Math.round((bw + 8) * 1.5 * 0.75);
+    const H = Math.round(W * BH);
+
+    // Front texture
+    const fc = document.createElement('canvas');
+    fc.width = W; fc.height = H;
+    const fctx = fc.getContext('2d');
+    fctx.drawImage(sheetCanvas, bx - 4, by - 4, bw + 8, bh + 8, 0, 0, W, H);
+    const ft = new THREE.CanvasTexture(fc);
+    ft.colorSpace = THREE.SRGBColorSpace;
+    ft.anisotropy = 8;
+    frontTextures.push(ft);
+
+    // Back texture (High-DPI 900px wide crisp branded ROSHEN nutrition & ingredients layout)
+    const BW = 900, BH_PX = Math.round(BW * BH);
+    const bc = document.createElement('canvas');
+    bc.width = BW; bc.height = BH_PX;
+    const ctx = bc.getContext('2d');
+
+    // Rich branded foil background
+    const bgG = ctx.createLinearGradient(0, 0, BW, BH_PX);
+    bgG.addColorStop(0, mixHex(f.color, '#ffffff', 0.12));
+    bgG.addColorStop(0.5, f.color);
+    bgG.addColorStop(1, mixHex(f.color, f.dark, 0.25));
+    ctx.fillStyle = bgG;
+    ctx.beginPath(); ctx.roundRect(0, 0, BW, BH_PX, 28); ctx.fill();
+
+    // Crimped top & bottom foil seals
+    const sealH = BH_PX * 0.062;
+    for (const sy of [0, BH_PX - sealH]) {
+      ctx.fillStyle = 'rgba(0,0,0,0.14)';
+      ctx.fillRect(0, sy, BW, sealH);
+      for (let i = 0; i < BW; i += 16) {
+        ctx.fillStyle = i % 32 === 0 ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.16)';
+        ctx.fillRect(i, sy, 8, sealH);
+      }
+    }
+
+    // Subtle metallic sheen
+    const sheen = ctx.createLinearGradient(0, 0, BW, 0);
+    sheen.addColorStop(0, 'rgba(0,0,0,.10)');
+    sheen.addColorStop(0.28, 'rgba(255,255,255,.16)');
+    sheen.addColorStop(0.5, 'transparent');
+    sheen.addColorStop(1, 'rgba(0,0,0,.14)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, BW, BH_PX);
+
+    // Top dark-gold ROSHEN header ribbon
+    ctx.fillStyle = f.dark;
+    ctx.fillRect(0, sealH + 20, BW, 140);
+    ctx.fillStyle = '#e5c17b';
+    ctx.fillRect(0, sealH + 20, BW, 6);
+    ctx.fillRect(0, sealH + 154, BW, 6);
+
+    ctx.fillStyle = '#fbf7f2';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 72px Unbounded, sans-serif';
+    ctx.fillText('ROSHEN', BW / 2, sealH + 74);
+    ctx.fillStyle = '#e5c17b';
+    ctx.font = '600 28px Inter, sans-serif';
+    ctx.fillText(`${f.name.toUpperCase()}  ·  ${f.weight}`, BW / 2, sealH + 128);
+
+    // Card 1: Crisp White Nutrition Card
+    const px = BW * 0.08, py = BH_PX * 0.175, pw = BW * 0.84, ph = BH_PX * 0.36;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 26); ctx.fill();
+
+    ctx.fillStyle = '#1c1a1f';
+    ctx.textAlign = 'left';
+    ctx.font = '900 38px Unbounded, sans-serif';
+    ctx.fillText('ХАРЧОВА ЦІННІСТЬ', px + 40, py + 62);
+    ctx.fillStyle = '#5c5560';
+    ctx.font = '600 25px Inter, sans-serif';
+    ctx.fillText('Поживна цінність на 100 г продукту', px + 40, py + 106);
+    ctx.fillStyle = f.dark;
+    ctx.fillRect(px + 40, py + 132, pw - 80, 4);
+
+    const rows = [
+      ['Енергетична цінність', f.cal, true],
+      ['Білки', f.prot, true],
+      ['Жири', f.fat, false],
+      ['Вуглеводи', f.carb, false],
+      ['Клітковина', f.fib, false],
+      ['Цукри', f.sug, false],
+      ['Сіль', f.salt, false]
+    ];
+    rows.forEach((r, idx) => {
+      const ry = py + 182 + idx * 70;
+      ctx.fillStyle = '#1c1a1f';
+      ctx.font = `${r[2] ? 700 : 500} 29px Inter, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(r[0], px + 40, ry);
+      ctx.textAlign = 'right';
+      ctx.font = `${r[2] ? 800 : 600} 29px "JetBrains Mono", monospace`;
+      ctx.fillText(r[1], px + pw - 40, ry);
+      if (idx < rows.length - 1) {
+        ctx.fillStyle = 'rgba(28,26,31,0.12)';
+        ctx.fillRect(px + 40, ry + 32, pw - 80, 2);
+      }
+    });
+
+    // Card 2: Crisp White Ingredients Card (ultra-readable!)
+    const iy = py + ph + 32, ih = BH_PX * 0.235;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.beginPath(); ctx.roundRect(px, iy, pw, ih, 26); ctx.fill();
+
+    ctx.fillStyle = f.dark;
+    ctx.textAlign = 'left';
+    ctx.font = '900 34px Unbounded, sans-serif';
+    ctx.fillText('СКЛАД ПРОДУКТУ', px + 40, iy + 58);
+    ctx.fillStyle = '#e5c17b';
+    ctx.fillRect(px + 40, iy + 86, 120, 5);
+
+    ctx.fillStyle = '#1c1a1f';
+    ctx.font = '600 28px Inter, sans-serif';
+    const words = f.ing.split(' ');
+    let line = '', ly = iy + 136;
+    const maxW = pw - 80;
+    words.forEach(w => {
+      const test = line ? line + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW) {
+        ctx.fillText(line, px + 40, ly);
+        line = w;
+        ly += 42;
+      } else line = test;
+    });
+    if (line) ctx.fillText(line, px + 40, ly);
+
+    // Barcode card at bottom
+    const bx0 = BW * 0.22, by0 = iy + ih + 34, bw0 = BW * 0.56, bh0 = BH_PX * 0.095;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.roundRect(bx0, by0, bw0, bh0, 18); ctx.fill();
+    ctx.fillStyle = '#1c1a1f';
+    let seed = (f.id + 1) * 1337;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    let cx = bx0 + bw0 * 0.08;
+    while (cx < bx0 + bw0 * 0.90) {
+      const wBar = Math.max(3, Math.round(rand() * 9));
+      if (rand() > 0.35) ctx.fillRect(cx, by0 + bh0 * 0.14, wBar, bh0 * 0.56);
+      cx += wBar + Math.max(3, Math.round(rand() * 7));
+    }
+    ctx.textAlign = 'center';
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText(`48230776${1040 + f.id}`, BW / 2, by0 + bh0 * 0.84);
+
+    ctx.fillStyle = f.dark;
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    ctx.fillText('ВИГОТОВЛЕНО В УКРАЇНІ · ROSHEN', BW / 2, BH_PX - sealH - 36);
+
+    const bt = new THREE.CanvasTexture(bc);
+    bt.colorSpace = THREE.SRGBColorSpace;
+    bt.anisotropy = 8;
+    backTextures.push(bt);
+  });
+}
+
+function createBarInstance() {
+  const group = new THREE.Group();
+  group.rotation.order = 'ZYX';
+
+  const makeMat = () => new THREE.MeshPhysicalMaterial({
+    transparent: true,
+    alphaTest: 0.5,
+    roughness: 0.45,
+    metalness: 0,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.32,
+    envMapIntensity: 0.42
+  });
+
+  const fMat = makeMat();
+  const bMat = makeMat();
+  const fMesh = new THREE.Mesh(barGeos.front, fMat);
+  const bMesh = new THREE.Mesh(barGeos.back, bMat);
+  group.add(fMesh, bMesh);
+
+  const sMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
+  const sMesh = new THREE.Mesh(shadowGeo, sMat);
+  sMesh.renderOrder = -1;
+
+  scene.add(group);
+  scene.add(sMesh);
+  return { group, fMat, bMat, fMesh, bMesh, sMesh, sMat, flav: -1 };
+}
+
+const heroFrontTexCache = new Map();
+const heroBackTexCache = new Map();
+const loadedImgCache = new Map();
+
+function getHeroTextures(idx) {
+  if (heroFrontTexCache.has(idx)) {
+    return { front: heroFrontTexCache.get(idx), back: heroBackTexCache.get(idx) };
+  }
+  const item = HERO_ITEMS[idx];
+  const W = 460, H = Math.round(W * BH);
+  const fc = document.createElement('canvas');
+  fc.width = W; fc.height = H;
+  const fctx = fc.getContext('2d');
+
+  const drawFront = (img) => {
+    fctx.clearRect(0, 0, W, H);
+    if (img) {
+      let b = getOpaqueBounds(img);
+      if (item.cropSingleCake) {
+        b = { x: b.x + Math.round(b.w * 0.42), y: b.y + Math.round(b.h * 0.14), w: Math.round(b.w * 0.56), h: Math.round(b.h * 0.72) };
+      }
+      fctx.save();
+      fctx.translate(W / 2, H / 2);
+      // Only rotate horizontal chocolate bars upright; keep cakes, candies & jellies straight!
+      const shouldRotate = (item.cat === 'choc' || item.cat === 'xxl') && b.w > b.h;
+      if (shouldRotate) {
+        fctx.rotate(-Math.PI / 2);
+        if (item.cat === 'xxl') {
+          // Exact same long, sleek mega-bar dimensions as Strawberry Cake XXL for ALL XXL bars
+          const dw = H;
+          const dh = W * 0.78;
+          fctx.drawImage(img, b.x, b.y, b.w, b.h, -dw / 2, -dh / 2, dw, dh);
+        } else {
+          const sc = Math.min(H / b.w, W / b.h);
+          fctx.drawImage(img, b.x, b.y, b.w, b.h, -(b.w * sc) / 2, -(b.h * sc) / 2, b.w * sc, b.h * sc);
+        }
+      } else {
+        const sc = Math.min(W / b.w, H / b.h);
+        fctx.drawImage(img, b.x, b.y, b.w, b.h, -(b.w * sc) / 2, -(b.h * sc) / 2, b.w * sc, b.h * sc);
+      }
+      fctx.restore();
+    } else {
+      // Studio ROSHEN package card for items without local PNG
+      const g = fctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, mixHex(item.color, '#ffffff', 0.18));
+      g.addColorStop(1, mixHex(item.color, item.dark, 0.22));
+      fctx.fillStyle = g;
+      fctx.beginPath(); fctx.roundRect(12, 12, W - 24, H - 24, 24); fctx.fill();
+      fctx.fillStyle = item.dark;
+      fctx.fillRect(12, 80, W - 24, 110);
+      fctx.fillStyle = '#e5c17b';
+      fctx.fillRect(12, 80, W - 24, 5);
+      fctx.fillRect(12, 185, W - 24, 5);
+      fctx.fillStyle = '#f8efe2';
+      fctx.font = '800 54px Inter, sans-serif';
+      fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+      fctx.fillText('ROSHEN', W / 2, 136);
+      fctx.fillStyle = item.dark;
+      fctx.font = '900 32px Unbounded, sans-serif';
+      const words = item.label.split(' ');
+      words.slice(0, 3).forEach((w, wi) => fctx.fillText(w, W / 2, 310 + wi * 44));
+      if (fxSheet) {
+        const box = BITS[item.bit];
+        fctx.drawImage(fxSheet, box[0], box[1], box[2], box[3], W / 2 - 120, H * 0.52, 240, 240 * (box[3] / box[2]));
+      }
+      fctx.fillStyle = item.dark;
+      fctx.font = '700 22px "JetBrains Mono", monospace';
+      fctx.fillText(`${item.weight} · ${item.price}`, W / 2, H - 80);
+    }
+  };
+
+  drawFront(item.img && loadedImgCache.has(item.img) ? loadedImgCache.get(item.img) : null);
+  const ft = new THREE.CanvasTexture(fc);
+  ft.colorSpace = THREE.SRGBColorSpace;
+  ft.anisotropy = 4;
+
+  if (item.img && !loadedImgCache.has(item.img)) {
+    loadImage(item.img).then(img => {
+      loadedImgCache.set(item.img, img);
+      drawFront(img);
+      ft.needsUpdate = true;
+    }).catch(() => {});
+  }
+
+function createBackTextureFor(f) {
+  const BW = 900, BH_PX = Math.round(BW * BH);
+  const bc = document.createElement('canvas');
+  bc.width = BW; bc.height = BH_PX;
+  const ctx = bc.getContext('2d');
+
+  const mainCol = f.packColor || f.color;
+  const bgG = ctx.createLinearGradient(0, 0, BW, BH_PX);
+  bgG.addColorStop(0, mixHex(mainCol, '#ffffff', 0.12));
+  bgG.addColorStop(0.5, mainCol);
+  bgG.addColorStop(1, mixHex(mainCol, '#000000', 0.08));
+  ctx.fillStyle = bgG;
+  ctx.beginPath(); ctx.roundRect(0, 0, BW, BH_PX, 28); ctx.fill();
+
+  const sealH = BH_PX * 0.062;
+  for (const sy of [0, BH_PX - sealH]) {
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(0, sy, BW, sealH);
+    for (let i = 0; i < BW; i += 16) {
+      ctx.fillStyle = i % 32 === 0 ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.16)';
+      ctx.fillRect(i, sy, 8, sealH);
+    }
+  }
+
+  const sheen = ctx.createLinearGradient(0, 0, BW, 0);
+  sheen.addColorStop(0, 'rgba(0,0,0,.10)');
+  sheen.addColorStop(0.28, 'rgba(255,255,255,.16)');
+  sheen.addColorStop(0.5, 'transparent');
+  sheen.addColorStop(1, 'rgba(0,0,0,.14)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, BW, BH_PX);
+
+  ctx.fillStyle = f.dark;
+  ctx.fillRect(0, sealH + 20, BW, 140);
+  ctx.fillStyle = '#e5c17b';
+  ctx.fillRect(0, sealH + 20, BW, 6);
+  ctx.fillRect(0, sealH + 154, BW, 6);
+
+  ctx.fillStyle = '#fbf7f2';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 72px Unbounded, sans-serif';
+  ctx.fillText('ROSHEN', BW / 2, sealH + 74);
+  ctx.fillStyle = '#e5c17b';
+  ctx.font = '600 26px Inter, sans-serif';
+  ctx.fillText(`${f.name.toUpperCase()}  ·  ${f.weight}`, BW / 2, sealH + 128);
+
+  const px = BW * 0.08, py = BH_PX * 0.175, pw = BW * 0.84, ph = BH_PX * 0.36;
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 26); ctx.fill();
+
+  ctx.fillStyle = '#1c1a1f';
+  ctx.textAlign = 'left';
+  ctx.font = '900 38px Unbounded, sans-serif';
+  ctx.fillText('ХАРЧОВА ЦІННІСТЬ', px + 40, py + 62);
+  ctx.fillStyle = '#5c5560';
+  ctx.font = '600 25px Inter, sans-serif';
+  ctx.fillText('Поживна цінність на 100 г продукту', px + 40, py + 106);
+  ctx.fillStyle = f.dark;
+  ctx.fillRect(px + 40, py + 132, pw - 80, 4);
+
+  const rows = [
+    ['Енергетична цінність', f.cal, true],
+    ['Білки', f.prot, true],
+    ['Жири', f.fat, false],
+    ['Вуглеводи', f.carb, false],
+    ['Клітковина', f.fib, false],
+    ['Цукри', f.sug, false],
+    ['Сіль', f.salt, false]
+  ];
+  rows.forEach((r, rIdx) => {
+    const ry = py + 182 + rIdx * 70;
+    ctx.fillStyle = '#1c1a1f';
+    ctx.font = `${r[2] ? 700 : 500} 29px Inter, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText(r[0], px + 40, ry);
+    ctx.textAlign = 'right';
+    ctx.font = `${r[2] ? 800 : 600} 29px "JetBrains Mono", monospace`;
+    ctx.fillText(r[1], px + pw - 40, ry);
+    if (rIdx < rows.length - 1) {
+      ctx.fillStyle = 'rgba(28,26,31,0.12)';
+      ctx.fillRect(px + 40, ry + 32, pw - 80, 2);
+    }
+  });
+
+  const iy = py + ph + 32, ih = BH_PX * 0.235;
+  ctx.fillStyle = 'rgba(255,255,255,0.96)';
+  ctx.beginPath(); ctx.roundRect(px, iy, pw, ih, 26); ctx.fill();
+
+  ctx.fillStyle = f.dark;
+  ctx.textAlign = 'left';
+  ctx.font = '900 34px Unbounded, sans-serif';
+  ctx.fillText('СКЛАД ПРОДУКТУ', px + 40, iy + 58);
+  ctx.fillStyle = '#e5c17b';
+  ctx.fillRect(px + 40, iy + 86, 120, 5);
+
+  ctx.fillStyle = '#1c1a1f';
+  ctx.font = '600 28px Inter, sans-serif';
+  const words = f.ing.split(' ');
+  let line = '', ly = iy + 136;
+  const maxW = pw - 80;
+  words.forEach(w => {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW) {
+      ctx.fillText(line, px + 40, ly);
+      line = w;
+      ly += 42;
+    } else line = test;
+  });
+  if (line) ctx.fillText(line, px + 40, ly);
+
+  const bx0 = BW * 0.22, by0 = iy + ih + 34, bw0 = BW * 0.56, bh0 = BH_PX * 0.095;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.roundRect(bx0, by0, bw0, bh0, 18); ctx.fill();
+  ctx.fillStyle = '#1c1a1f';
+  let seed = (f.id + 1) * 1337;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  let cx = bx0 + bw0 * 0.08;
+  while (cx < bx0 + bw0 * 0.90) {
+    const wBar = Math.max(3, Math.round(rand() * 9));
+    if (rand() > 0.35) ctx.fillRect(cx, by0 + bh0 * 0.14, wBar, bh0 * 0.56);
+    cx += wBar + Math.max(3, Math.round(rand() * 7));
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '600 24px "JetBrains Mono", monospace';
+  ctx.fillText(`48230776${1040 + f.id}`, BW / 2, by0 + bh0 * 0.84);
+
+  ctx.fillStyle = f.dark;
+  ctx.font = '700 24px "JetBrains Mono", monospace';
+  ctx.fillText('ВИГОТОВЛЕНО В УКРАЇНІ · ROSHEN', BW / 2, BH_PX - sealH - 36);
+
+  const bt = new THREE.CanvasTexture(bc);
+  bt.colorSpace = THREE.SRGBColorSpace;
+  bt.anisotropy = 8;
+  return bt;
+}
+
+function sampleDominantColor(img) {
+  const tc = document.createElement('canvas');
+  tc.width = 48; tc.height = 48;
+  const tctx = tc.getContext('2d');
+  tctx.drawImage(img, 0, 0, 48, 48);
+  const { data } = tctx.getImageData(0, 0, 48, 48);
+  let rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a < 200) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    // Weight saturated / non-white pixels higher so wrapper color wins over white text
+    if (min > 230) continue;
+    const sat = max > 0 ? (max - min) / max : 0;
+    const w = 0.25 + sat * 2.5;
+    rSum += r * w; gSum += g * w; bSum += b * w; wSum += w;
+  }
+  if (wSum < 1) return null;
+  const r = Math.round(rSum / wSum), g = Math.round(gSum / wSum), b = Math.round(bSum / wSum);
+  return '#' + [r, g, b].map(v => clamp(v, 0, 255).toString(16).padStart(2, '0')).join('');
+}
+
+  const bt = createBackTextureFor(item);
+  heroFrontTexCache.set(idx, ft);
+  heroBackTexCache.set(idx, bt);
+  return { front: ft, back: bt };
+}
+
+function setBarFlavor(bar, heroIdx) {
+  if (bar.flav === heroIdx) return;
+  bar.flav = heroIdx;
+  const { front, back } = getHeroTextures(heroIdx);
+  bar.fMat.map = front;
+  bar.bMat.map = back;
+  bar.fMat.needsUpdate = true;
+  bar.bMat.needsUpdate = true;
+}
+
+function placeBar(bar, st) {
+  if (!st || st.op <= 0.01) {
+    bar.group.visible = false;
+    bar.sMesh.visible = false;
+    return;
+  }
+  bar.group.visible = true;
+  bar.sMesh.visible = (st.shadow ?? 1) > 0.01;
+  const sc = st.h / BH;
+  bar.group.position.set(st.x - vw / 2, vh / 2 - st.y, st.z || 0);
+  bar.group.scale.set(sc * (st.sx ?? 1), sc * (st.sy ?? 1), sc);
+  bar.group.rotation.set(
+    (st.rx || 0) * Math.PI / 180,
+    (st.ry || 0) * Math.PI / 180,
+    -(st.rz || 0) * Math.PI / 180
+  );
+  bar.fMat.opacity = st.op;
+  bar.bMat.opacity = st.op;
+
+  bar.sMesh.position.set(
+    st.x - vw / 2,
+    vh / 2 - (st.y + st.h * 0.05),
+    (st.z || 0) - st.h * 0.32
+  );
+  const ryRad = (st.ry || 0) * Math.PI / 180;
+  bar.sMesh.scale.set(sc * Math.max(0.3, Math.abs(Math.cos(ryRad))), sc, 1);
+  bar.sMesh.rotation.set(0, 0, -(st.rz || 0) * Math.PI / 180);
+  bar.sMat.opacity = 0.5 * st.op * (st.shadow ?? 1);
+}
+
+const poolBars = Array.from({ length: 11 }, () => createBarInstance());
+const traveller = createBarInstance();
+
+/* ===================== STATE ===================== */
+let pos = -2.6;
+let target = 1; // Berry/Milk starting index 1 ("02")
+let activeFlavor = 1;
+let tween = null;
+let revealAnim = null;
+let introDone = false;
+let autoOn = !REDUCED;
+let lastInteract = performance.now();
+
+let currentStep = 0;
+let flipAngle = 0;
+let flipTween = null;
+
+let pokeAnim = null;
+let cartCount = 0;
+let pack = [null, null, null];
+let packTouched = false;
+let phoneShopCentered = false;
+
+const cardTilts = FLAVORS.map(() => ({ x: 0, y: 0 }));
+
+/* ===================== DOM BUILDERS ===================== */
+const bitsEl = document.getElementById('bits');
+const bitEls = HERO_BITS_SPEC.map((b, i) => {
+  const d = document.createElement('div');
+  d.className = 'spr bit';
+  d.dataset.idx = i;
+  d.style.left = (b.x * 100) + '%';
+  d.style.top = (b.y * 100) + '%';
+  d.style.setProperty('--r', b.r + 'deg');
+  setSpriteStyle(d, BITS[b.bit], 0);
+  bitsEl.appendChild(d);
+  return { el: d, spec: b };
+});
+
+function updateBitSizes() {
+  const isPhone = vw < 820;
+  const u = Math.min(vw / 1440, vh / 900);
+  const bi = HERO_ITEMS[activeFlavor].bit;
+  const box = BITS[bi];
+  bitEls.forEach(({ el, spec }) => {
+    const s = spec.s * u * (isPhone ? 1.3 : 1);
+    el.style.width = s + 'px';
+    el.style.height = (s * box[3] / box[2]) + 'px';
+  });
+}
+
+// Storm pieces
+const stormEl = document.getElementById('storm');
+const stormPieces = Array.from({ length: 20 }, (_, i) => {
+  const d = document.createElement('div');
+  d.className = 'spr st-piece';
+  stormEl.appendChild(d);
+  let s = (i + 1) * 9973;
+  const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  return {
+    el: d,
+    angle: r() * Math.PI * 2,
+    ph: i / 20 + r() * 0.03,
+    spin: (r() > 0.5 ? 1 : -1) * 360,
+    sizeF: 0.7 + r() * 0.7,
+    ownBit: r() < 0.7,
+    randBit: Math.floor(r() * 5)
+  };
+});
+
+function updateStormBits(heroIdx) {
+  const item = HERO_ITEMS[heroIdx] || HERO_ITEMS[0];
+  const bits = item.bits;
+  stormPieces.forEach((p, idx) => {
+    const bi = bits[idx % bits.length];
+    p.bit = bi;
+    setSpriteStyle(p.el, BITS[bi], 0);
+  });
+}
+
+// Shop Cards
+const cardsEl = document.getElementById('cards');
+const cardEls = FLAVORS.map((f, i) => {
+  const c = document.createElement('article');
+  c.className = 'card' + (i === activeFlavor ? ' live' : '');
+  c.style.setProperty('--c', f.color);
+  c.style.transitionDelay = (i * 80) + 'ms';
+  c.innerHTML = `
+    <h3 class="card-name disp">${f.lines[0]}<br>${f.lines[1]}</h3>
+    <div class="spr pk"></div>
+    <span class="card-price">${f.price}</span>
+    <button type="button" class="card-add" aria-label="Додати ${f.name} до кошика">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+    </button>
+  `;
+  const pk = c.querySelector('.pk');
+  setSpriteStyle(pk, f.box, 4);
+
+  // Tilt
+  if (window.matchMedia('(pointer: fine)').matches) {
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      cardTilts[i].x = x;
+      cardTilts[i].y = y;
+      c.classList.add('tilting');
+      c.style.transform = `translateY(-8px) rotateX(${-y * 12}deg) rotateY(${x * 12}deg)`;
+      c.style.boxShadow = '0 24px 40px -18px rgba(40,30,20,.35)';
+    });
+    c.addEventListener('pointerleave', () => {
+      cardTilts[i].x = 0; cardTilts[i].y = 0;
+      c.classList.remove('tilting');
+      c.style.transform = '';
+      c.style.boxShadow = '';
+    });
+  }
+  c.addEventListener('pointerdown', e => {
+    if (e.target.closest('.card-add')) return;
+    c.classList.add('pressed');
+  });
+  window.addEventListener('pointerup', () => c.classList.remove('pressed'));
+
+  // Poke squash
+  c.addEventListener('click', e => {
+    if (e.target.closest('.card-add')) return;
+    if (i === activeFlavor) {
+      pokeAnim = { start: performance.now(), dur: 500 };
+    } else if (!REDUCED) {
+      pk.animate([
+        { transform: 'translateX(-50%) translateZ(30px) scale(1, 1)' },
+        { transform: 'translateX(-50%) translateZ(30px) scale(1.06, 0.93)', offset: 0.3 },
+        { transform: 'translateX(-50%) translateZ(30px) scale(0.97, 1.04)', offset: 0.6 },
+        { transform: 'translateX(-50%) translateZ(30px) scale(1, 1)' }
+      ], { duration: 500, easing: 'ease-out' });
+    }
+  });
+
+  // Add to cart
+  c.querySelector('.card-add').addEventListener('click', e => {
+    e.stopPropagation();
+    flyToCart([pk], () => incrementCart(1));
+  });
+
+  cardsEl.appendChild(c);
+  return { el: c, pk };
+});
+
+// Builder Slots & Thumbs
+const slotsEl = document.getElementById('slots');
+const slotEls = [0, 1, 2].map(i => {
+  const s = document.createElement('div');
+  s.className = 'slot';
+  s.innerHTML = `<div class="spr slot-bar"></div><button type="button" class="slot-x" aria-label="Прибрати">×</button>`;
+  s.querySelector('.slot-x').addEventListener('click', () => {
+    if (pack[i] !== null) {
+      packTouched = true;
+      pack[i] = null;
+      renderPack();
+    }
+  });
+  slotsEl.appendChild(s);
+  return { el: s, bar: s.querySelector('.slot-bar') };
+});
+
+const thumbsEl = document.getElementById('thumbs');
+const thumbEls = FLAVORS.map((f, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'thumb';
+  b.style.setProperty('--c', f.color);
+  b.innerHTML = `
+    <span class="thumb-box"><span class="spr thumb-spr"></span></span>
+    <span class="thumb-lbl">${f.name}</span>
+    <span class="thumb-ring"></span>
+  `;
+  setSpriteStyle(b.querySelector('.thumb-spr'), f.box, 4);
+  b.addEventListener('click', () => {
+    const empty = pack.indexOf(null);
+    if (empty === -1) return;
+    packTouched = true;
+    pack[empty] = i;
+    pulseGlow(f.color);
+    renderPack();
+  });
+  thumbsEl.appendChild(b);
+  return { el: b, ring: b.querySelector('.thumb-ring') };
+});
+
+const glowEl = document.getElementById('glow');
+function pulseGlow(hex) {
+  const r = parseInt(hex.slice(1,3), 16), g = parseInt(hex.slice(3,5), 16), b = parseInt(hex.slice(5,7), 16);
+  document.documentElement.style.setProperty('--g', `rgba(${r},${g},${b},.72)`);
+  glowEl.classList.remove('pulse');
+  void glowEl.offsetWidth;
+  glowEl.classList.add('pulse');
+}
+
+const buyBtn = document.getElementById('buy');
+function renderPack() {
+  slotEls.forEach((s, i) => {
+    const fi = pack[i];
+    if (fi !== null) {
+      setSpriteStyle(s.bar, FLAVORS[fi].box, 4);
+      s.el.classList.add('filled');
+    } else {
+      s.el.classList.remove('filled');
+    }
+  });
+  thumbEls.forEach((t, i) => {
+    const cnt = pack.filter(x => x === i).length;
+    t.el.classList.toggle('picked', cnt > 0);
+    t.ring.textContent = cnt === 1 ? '✓' : cnt > 1 ? String(cnt) : '';
+  });
+  const missing = pack.filter(x => x === null).length;
+  if (!buyBtn.classList.contains('added')) {
+    buyBtn.disabled = missing > 0;
+    buyBtn.innerHTML = missing > 0
+      ? `Обери ще ${missing}`
+      : `Додати набір <span class="price">185 ₴</span>`;
+  }
+}
+
+buyBtn.addEventListener('click', () => {
+  if (pack.includes(null)) return;
+  const sources = slotEls.map(s => s.bar);
+  flyToCart(sources, () => incrementCart(1));
+  setTimeout(() => {
+    pack = [null, null, null];
+    buyBtn.classList.add('added');
+    buyBtn.disabled = true;
+    buyBtn.textContent = 'Додано в кошик';
+    renderPack();
+    setTimeout(() => {
+      buyBtn.classList.remove('added');
+      renderPack();
+    }, 1600);
+  }, 60);
+});
+
+const basketBtn = document.getElementById('basketBtn');
+const cartBadge = document.getElementById('cartBadge');
+
+// 19 Authentic Roshen Products — Every single item has its OWN unique official roshenstores.com PNG
+const POPULAR_PRODUCTS = [
+  // XXL 275-295g (5 unmistakably HUGE 3D mega-bars)
+  { cat: 'xxl', sizeMult: 1.38, name: 'ROSHEN Lacmi Strawberry Cake (XXL)', weight: '275 г · Велика плитка: полуничний чізкейк', price: '139 ₴', oldPrice: '165 ₴', discount: 'Знижка -16% у Сільпо', tag: 'XXL · 275 г', bg: '#f7dfe6', img: 'assets/big_strawberry_cake.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  { cat: 'xxl', sizeMult: 1.38, name: 'ROSHEN Lacmi Фундук і Карамель (XXL)', weight: '295 г · Велика плитка: цільний фундук і карамель', price: '149 ₴', oldPrice: '175 ₴', discount: 'Знижка -15% в АТБ', tag: 'XXL · 295 г', bg: '#efe2d4', img: 'assets/0_hazelnut.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'NOVUS'], outStock: [] },
+  { cat: 'xxl', sizeMult: 1.38, name: 'ROSHEN Lacmi Арахіс і Карамель (XXL)', weight: '295 г · Велика плитка: смажений арахіс і карамель', price: '165 ₴', tag: 'XXL · 295 г', bg: '#f4e8d1', img: 'assets/2_caramel.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: ['У NOVUS немає'] },
+  { cat: 'xxl', sizeMult: 1.38, name: 'ROSHEN Lacmi Печиво і Какао-крем (XXL)', weight: '280 г · Велика плитка: хрустке печиво та крем', price: '155 ₴', tag: 'XXL · 280 г', bg: '#dce7f5', img: 'assets/4_cookies.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  { cat: 'xxl', sizeMult: 1.38, name: 'ROSHEN Lacmi Вафля та Шоколад (XXL)', weight: '295 г · Велика плитка: хрустка вафля з кремом', price: '159 ₴', tag: 'XXL · 295 г', bg: '#ebd9c8', img: 'assets/3_wafer.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  // Chocolate 85-90g
+  { cat: 'choc', name: 'ROSHEN Lacmi Молочний', weight: '90 г · Класичний молочний шоколад', price: '45 ₴', oldPrice: '54 ₴', discount: 'Знижка -17% в АТБ', tag: 'Хіт', bg: '#e3ecf7', img: 'assets/1_milk.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS', 'NOVUS'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Lacmi More Nuts 30%', weight: '90 г · Цільний смажений фундук', price: '68 ₴', tag: 'Горіховий', bg: '#efe2d4', img: 'assets/0_hazelnut.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Карамель і печиво', weight: '90 г · Карамель, крем і чорне печиво', price: '49 ₴', oldPrice: '59 ₴', discount: 'Знижка -17% у Сільпо', tag: 'Топ смак', bg: '#f4e8d1', img: 'assets/2_caramel.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Special Dark 56%', weight: '85 г · Збалансований чорний 56% какао', price: '55 ₴', oldPrice: '64 ₴', discount: 'Знижка -14% в АТБ', tag: 'Чорний 56%', bg: '#e3dcd9', img: 'assets/dark_56.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'NOVUS'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Brut 80% Чорний', weight: '85 г · Екстрачорний 80% какао', price: '72 ₴', tag: 'Extra Dark 80%', bg: '#e6e0de', img: 'assets/3_dark.png', inStock: ['ROSHEN', 'Сільпо', 'NOVUS'], outStock: ['В АТБ немає'] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Полуниця', weight: '90 г · Начинка полунична панакота', price: '59 ₴', tag: 'Ягідний', bg: '#f7dfe6', img: 'assets/4_strawberry.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Вафля та шоколад', weight: '90 г · Хрустка вафля з шоколадним кремом', price: '56 ₴', tag: 'Хрусткий', bg: '#ebd9c8', img: 'assets/3_wafer.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Крем і печиво', weight: '90 г · Молочний крем і шматочки печива', price: '58 ₴', tag: 'Шоколад', bg: '#dce7f5', img: 'assets/4_cookies.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Арахіс і карамель', weight: '90 г · Солона карамель і смажений арахіс', price: '58 ₴', tag: 'Шоколад', bg: '#f5e4c8', img: 'assets/2_caramel.png', inStock: ['ROSHEN', 'АТБ', 'Сільпо'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Lacmi Кокос і вафля', weight: '90 г · Ніжний кокосовий крем із вафлею', price: '59 ₴', tag: 'Шоколад', bg: '#e6f2f5', img: 'assets/3_wafer.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  { cat: 'choc', name: 'ROSHEN Пористий молочний', weight: '80 г · Повітряні бульбашки молочного шоколаду', price: '49 ₴', tag: 'Пористий', bg: '#e5ecf6', img: 'assets/1_milk.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS'], outStock: [] },
+  { cat: 'choc', name: 'ROSHEN Пористий білий карамель', weight: '80 г · Білий шоколад зі смаком карамелі', price: '44 ₴', oldPrice: '51 ₴', discount: 'Знижка -14% у Сільпо', tag: 'Пористий', bg: '#f5ead6', img: 'assets/2_caramel.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  // Gummies — Yummi Gummi
+  { cat: 'gummy', name: 'Yummi Gummi Кислі полунички', weight: '100 г · Кисла посипка та полуничний смак', price: '31 ₴', oldPrice: '38 ₴', discount: 'Знижка -18% у VARUS', tag: 'Желейки', bg: '#fecdd3', img: 'assets/5_gummy.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS'], outStock: [] },
+  { cat: 'gummy', name: 'Yummi Gummi Fluffy Sheep', weight: '100 г · Ніжні маршмелоу та желейки', price: '32 ₴', oldPrice: '38 ₴', discount: 'Знижка -15% у Сільпо', tag: 'Желейки', bg: '#dceef7', img: 'assets/7_gummy_sheep.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS'], outStock: [] },
+  { cat: 'gummy', name: 'Yummi Gummi Carrot Farm', weight: '100 г · Морквяно-апельсинові желейки', price: '39 ₴', tag: 'Желейки', bg: '#ffedd5', img: 'assets/8_gummy_carrot.png', inStock: ['ROSHEN', 'Сільпо', 'VARUS'], outStock: ['В АТБ немає'] },
+  { cat: 'gummy', name: 'Yummi Gummi Ведмедики', weight: '100 г · Фруктовий сік, 6 смаків', price: '38 ₴', tag: 'Желейки', bg: '#fde68a', img: 'assets/5_gummy.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'NOVUS'], outStock: [] },
+  { cat: 'gummy', name: 'Yummi Gummi Кола', weight: '100 г · Класичні желейні пляшечки кола', price: '39 ₴', tag: 'Желейки', bg: '#e7d5c5', img: 'assets/8_gummy_carrot.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  // Cakes (only in bottom catalog, excluded from 3D hero carousel)
+  { cat: 'cake', name: 'Торт «Київський»', weight: '450 г · Повітряно-горіхові коржі з фундуком', price: '315 ₴', oldPrice: '345 ₴', discount: 'Знижка -9% у ROSHEN', tag: 'Торт · Хіт', bg: '#e8d7c5', img: 'assets/6_cake.png', inStock: ['ROSHEN', 'Сільпо', 'NOVUS'], outStock: ['В АТБ немає'] },
+  { cat: 'cake', name: 'Торт «Золотий ключик»', weight: '850 г · Бісквіт із карамельним кремом', price: '398 ₴', tag: 'Торт', bg: '#f5e4c3', img: 'assets/cake_2.png', inStock: ['ROSHEN', 'Сільпо', 'NOVUS'], outStock: ['В АТБ немає'] },
+  // Candies
+  { cat: 'candy', name: 'Цукерки «Вечірній Київ»', weight: '176 г · Цільний фундук і праліне', price: '159 ₴', oldPrice: '189 ₴', discount: 'Знижка -16% у NOVUS', tag: 'Цукерки', bg: '#d9d3e6', img: 'assets/c_kyiv_evening.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'NOVUS'], outStock: [] },
+  { cat: 'candy', name: 'Цукерки «Шалена бджілка»', weight: '200 г · Желейні цукерки з соком', price: '45 ₴', oldPrice: '54 ₴', discount: 'Знижка -17% в АТБ', tag: 'Цукерки', bg: '#fef08a', img: 'assets/c_bee.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ', 'VARUS', 'NOVUS'], outStock: [] },
+  { cat: 'candy', name: 'Цукерки «Червоний мак»', weight: '250 г · Класичне праліне з карамеллю', price: '115 ₴', tag: 'Цукерки', bg: '#f0ccd3', img: 'assets/c_red_poppy.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  { cat: 'candy', name: 'Цукерки «Монблан» з лісовим горіхом', weight: '200 г · Цільний лісовий горіх у праліне', price: '135 ₴', tag: 'Преміум', bg: '#e8d8c8', img: 'assets/c_montblanc_nut.png', inStock: ['ROSHEN', 'Сільпо', 'АТБ'], outStock: [] },
+  { cat: 'candy', name: 'Цукерки «Монблан» з кунжутом', weight: '200 г · Праліне з кунжутом і шоколадом', price: '129 ₴', tag: 'Преміум', bg: '#e8e0d8', img: 'assets/c_montblanc_sesame.png', inStock: ['ROSHEN', 'Сільпо', 'NOVUS'], outStock: ['В АТБ немає'] },
+  { cat: 'candy', name: 'Цукерки «Монблан» з кокосом', weight: '200 г · Кокосовий крем і мигдаль', price: '132 ₴', tag: 'Преміум', bg: '#e3f0f5', img: 'assets/c_montblanc_coco.png', inStock: ['ROSHEN', 'Сільпо'], outStock: ['В АТБ немає'] }
+];
+
+const HERO_ITEMS = POPULAR_PRODUCTS.filter(p => p.cat !== 'cake').map((p, idx) => {
+  const base = FLAVORS[idx % FLAVORS.length];
+  let bits = [];
+  const n = (p.name + ' ' + p.weight).toLowerCase();
+  if (p.cat === 'gummy' || n.includes('бджілк')) {
+    bits.push(5);
+    if (n.includes('полунич') || n.includes('полуниц') || n.includes('strawberry')) bits.push(4);
+    if (n.includes('моркв') || n.includes('carrot')) bits.push(6);
+  } else if (p.cat === 'cake') {
+    bits.push(0);
+  } else {
+    if (n.includes('чорн') || n.includes('brut') || n.includes('dark') || n.includes('трюфел')) bits.push(3);
+    else bits.push(0);
+    if (n.includes('полуниц') || n.includes('полунич') || n.includes('strawberry')) bits.push(4);
+    if (n.includes('карамел') || n.includes('caramel') || n.includes('ключик') || n.includes('корівк')) bits.push(2);
+    if (n.includes('фундук') || n.includes('nuts') || n.includes('горіх') || n.includes('мигдал') || n.includes('ліщин') || n.includes('арахіс')) bits.push(1);
+    if (n.includes('печив') || n.includes('вафл') || n.includes('cake')) bits.push(7);
+  }
+  if (!bits.length) bits = [0];
+  const availParts = [];
+  if (p.discount) availParts.push(p.discount);
+  if (p.inStock && p.inStock.length) availParts.push('Є: ' + p.inStock.join(' · '));
+  if (p.outStock && p.outStock.length) availParts.push('(' + p.outStock.join(', ') + ')');
+  let packColor = base.color;
+  let packDark = '#1c1a1f';
+  if (n.includes('чорн') || n.includes('brut') || n.includes('dark')) {
+    packColor = '#1f1b1d'; packDark = '#0e0c0d';
+  } else if (n.includes('карамел') || n.includes('бджілк') || n.includes('carrot')) {
+    packColor = '#e5b527'; packDark = '#5c3d06';
+  } else if (n.includes('полуниц') || n.includes('полунич') || n.includes('strawberry') || n.includes('мак')) {
+    packColor = '#cf4668'; packDark = '#541122';
+  } else if (n.includes('молочн')) {
+    packColor = '#f7d24c'; packDark = '#4a3504';
+  } else if (n.includes('крем і печиво') || n.includes('sheep')) {
+    packColor = '#346bb3'; packDark = '#153159';
+  } else if (n.includes('вечірній київ')) {
+    packColor = '#3d2859'; packDark = '#1e1130';
+  } else if (n.includes('фундук') || n.includes('nuts') || n.includes('вафл') || n.includes('монблан')) {
+    packColor = '#8c542b'; packDark = '#3d200c';
+  }
+  return {
+    id: idx,
+    cat: p.cat,
+    name: p.name.replace(/^ROSHEN\s+/i, ''),
+    fullName: p.name,
+    weight: p.weight.split('·')[0].trim().toUpperCase(),
+    sub: (p.weight.split('·')[1] || p.tag || 'ROSHEN').trim().toUpperCase(),
+    price: p.price,
+    availText: availParts.join(' · '),
+    color: p.bg ? mixHex(p.bg, base.color, 0.45) : base.color,
+    packColor,
+    dark: packDark,
+    img: p.img || null,
+    label: p.label || p.name.replace(/^ROSHEN\s+/i, '').toUpperCase(),
+    tag: p.tag,
+    cropSingleCake: p.img === 'assets/6_cake.png',
+    sizeMult: p.cat === 'xxl' ? 1.42 : (p.sizeMult || (p.cat === 'candy' ? 0.84 : 1)),
+    sxMult: p.cat === 'candy' ? 1.48 : (p.cat === 'xxl' ? 0.94 : 1),
+    bits,
+    bit: bits[0],
+    cal: base.cal, prot: base.prot, fat: base.fat, carb: base.carb, fib: base.fib, sug: base.sug, salt: base.salt,
+    ing: p.weight + '. Виготовлено в Україні (ROSHEN).'
+  };
+});
+const modHero = n => ((n % HERO_ITEMS.length) + HERO_ITEMS.length) % HERO_ITEMS.length;
+const popGrid = document.getElementById('popGrid');
+const popTabs = [...document.querySelectorAll('.pop-tab')];
+
+function renderCatalog(cat = 'all') {
+  popGrid.innerHTML = '';
+  const items = cat === 'all' ? POPULAR_PRODUCTS : POPULAR_PRODUCTS.filter(p => p.cat === cat);
+  items.forEach(p => {
+    const card = document.createElement('article');
+    card.className = 'pop-card';
+    const visualHTML = p.img
+      ? `<img src="${p.img}" alt="${p.name}" loading="lazy">`
+      : p.label;
+    const availHTML = [
+      ...p.inStock.map(s => `<span class="av-chip">✓ ${s}</span>`),
+      ...p.outStock.map(s => `<span class="av-chip no">✗ ${s}</span>`)
+    ].join('');
+    const discHTML = p.discount ? `<span class="pop-disc">${p.discount}</span>` : '';
+    const priceHTML = p.oldPrice ? `${p.price} <span class="pop-old">${p.oldPrice}</span>` : p.price;
+    card.innerHTML = `
+      <div><span class="pop-badge">${p.tag}</span>${discHTML}</div>
+      <div class="pop-visual" style="--bg:${p.bg};--fg:${p.fg || '#1c1a1f'}">${visualHTML}</div>
+      <div>
+        <h3 class="pop-title">${p.name}</h3>
+        <p class="pop-meta">${p.weight}</p>
+        <div class="pop-avail">${availHTML}</div>
+      </div>
+      <div class="pop-foot">
+        <span class="pop-price">${priceHTML}</span>
+        <button type="button" class="pop-btn">+ У кошик</button>
+      </div>
+    `;
+    const btn = card.querySelector('.pop-btn');
+    btn.addEventListener('click', () => {
+      incrementCart(1);
+      basketBtn.classList.remove('bump');
+      void basketBtn.offsetWidth;
+      basketBtn.classList.add('bump');
+      btn.classList.add('ok');
+      btn.textContent = 'Додано ✓';
+      setTimeout(() => {
+        btn.classList.remove('ok');
+        btn.textContent = '+ У кошик';
+      }, 1200);
+    });
+    popGrid.appendChild(card);
+  });
+}
+renderCatalog('all');
+
+popTabs.forEach(t => {
+  t.addEventListener('click', () => {
+    popTabs.forEach(b => b.classList.toggle('active', b === t));
+    renderCatalog(t.dataset.cat);
+  });
+});
+function incrementCart(n) {
+  cartCount += n;
+  cartBadge.textContent = String(cartCount);
+  cartBadge.classList.add('show');
+  cartBadge.classList.remove('pop');
+  void cartBadge.offsetWidth;
+  cartBadge.classList.add('pop');
+}
+
+function flyToCart(sourceEls, onDone) {
+  if (REDUCED) { onDone(); return; }
+  const bRect = basketBtn.getBoundingClientRect();
+  const bx = bRect.left + bRect.width / 2;
+  const by = bRect.top + bRect.height / 2;
+  let remaining = sourceEls.length;
+
+  sourceEls.forEach((src, idx) => {
+    const r = src.getBoundingClientRect();
+    const cs = getComputedStyle(src);
+    const clone = document.createElement('div');
+    clone.className = 'spr';
+    clone.style.position = 'fixed';
+    clone.style.left = r.left + 'px';
+    clone.style.top = r.top + 'px';
+    clone.style.width = r.width + 'px';
+    clone.style.height = r.height + 'px';
+    clone.style.backgroundSize = cs.backgroundSize;
+    clone.style.backgroundPosition = cs.backgroundPosition;
+    clone.style.zIndex = '70';
+    clone.style.filter = 'drop-shadow(0 10px 14px rgba(0,0,0,.25))';
+    document.body.appendChild(clone);
+
+    const dx = bx - (r.left + r.width / 2);
+    const dy = by - (r.top + r.height / 2);
+    const lift = Math.min(160, 0.35 * Math.abs(dy) + 60);
+    const k = Math.min(0.2, 30 / Math.max(1, r.height));
+
+    const anim = clone.animate([
+      { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - lift}px) scale(${0.45 + k}) rotate(-10deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${k}) rotate(-18deg)`, opacity: 0.15 }
+    ], { duration: 900, delay: idx * 120, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
+
+    anim.onfinish = () => {
+      clone.remove();
+      basketBtn.classList.remove('bump');
+      void basketBtn.offsetWidth;
+      basketBtn.classList.add('bump');
+      remaining--;
+      if (remaining === 0) onDone();
+    };
+  });
+}
+
+/* ===================== HERO TITLE & COUNTER ===================== */
+const titleEl = document.getElementById('title');
+const countEl = document.getElementById('count');
+const measureCanvas = document.createElement('canvas');
+const measureCtx = measureCanvas.getContext('2d');
+
+function fitTitle(name) {
+  measureCtx.font = '900 100px Unbounded, sans-serif';
+  if (vw >= 820) {
+    const u = Math.min(vw / 1440, vh / 900);
+    const w = measureCtx.measureText(name.toUpperCase()).width || 1;
+    const sz = Math.min(92 * u, (760 * u * 100) / w);
+    titleEl.style.fontSize = sz + 'px';
+  } else {
+    const longest = name.toUpperCase().split(' ').reduce((a, b) => a.length > b.length ? a : b, '');
+    const w = measureCtx.measureText(longest).width || 1;
+    const base = clamp(vw * 0.11, 34, 58);
+    titleEl.style.fontSize = Math.min(base, ((vw - 36) * 100) / w) + 'px';
+  }
+}
+
+function renderTitleLetters(name, animate = false, dir = 1) {
+  fitTitle(name);
+  const words = name.toUpperCase().split(' ');
+  const buildHTML = () => words.map(w =>
+    `<span class="word">${[...w].map(ch => `<span class="ch">${ch}</span>`).join('')}</span>`
+  ).join('');
+
+  if (!animate || REDUCED) {
+    titleEl.innerHTML = buildHTML();
+    return;
+  }
+  const oldChars = [...titleEl.querySelectorAll('.ch')];
+  oldChars.forEach((ch, i) => {
+    ch.animate([
+      { transform: 'translateY(0%)', opacity: 1 },
+      { transform: `translateY(${dir > 0 ? -110 : 110}%)`, opacity: 0 }
+    ], { duration: 300, delay: i * 11, easing: 'cubic-bezier(.45,0,.75,.3)', fill: 'forwards' });
+  });
+
+  setTimeout(() => {
+    titleEl.innerHTML = buildHTML();
+    const newChars = [...titleEl.querySelectorAll('.ch')];
+    newChars.forEach((ch, i) => {
+      ch.animate([
+        { transform: `translateY(${dir > 0 ? 110 : -110}%)`, opacity: 0 },
+        { transform: 'translateY(0%)', opacity: 1 }
+      ], { duration: 620, delay: i * 22, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' });
+    });
+  }, 120);
+}
+
+function swapCounter(numStr, animate = true) {
+  if (!animate || REDUCED) {
+    countEl.textContent = numStr;
+    return;
+  }
+  countEl.animate([
+    { translate: '0 0', opacity: 1 },
+    { translate: '0 -10px', opacity: 0 }
+  ], { duration: 220, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+  setTimeout(() => {
+    countEl.textContent = numStr;
+    countEl.animate([
+      { translate: '0 14px', opacity: 0 },
+      { translate: '0 0', opacity: 1 }
+    ], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+  }, 60);
+}
+
+/* ===================== FLAVOR CHANGE & COLOR REVEAL ===================== */
+const revealEl = document.getElementById('reveal');
+const ibName = document.getElementById('ibName');
+const ibPrice = document.getElementById('ibPrice');
+const ibStores = document.getElementById('ibStores');
+const infoBar = document.getElementById('infoBar');
+
+function updateInfoBar(heroIdx) {
+  const f = HERO_ITEMS[heroIdx];
+  ibName.textContent = `${f.name} · ${f.weight}`;
+  ibPrice.textContent = f.price;
+  ibStores.textContent = f.availText;
+}
+
+function updateHeroBitsForFlavor(heroIdx) {
+  const bits = HERO_ITEMS[heroIdx].bits;
+  bitEls.forEach(({ el }, i) => setSpriteStyle(el, BITS[bits[i % bits.length]], 0));
+}
+
+const fxRings = [];
+const fxSparks = [];
+
+function spawnIngredientFX(heroIdx) {
+  if (REDUCED || !fxSheet) return;
+  // Clear previous flavor's particles so ingredients never mix between slides
+  fxParticles.length = 0;
+  fxSparks.length = 0;
+  const item = HERO_ITEMS[heroIdx];
+  const bits = item.bits;
+  const cx = vw / 2;
+  const cy = vh * 0.44;
+  const count = 24;
+
+  // Double expanding cinematic shockwave rings
+  fxRings.push({ x: cx, y: cy, r: 24, maxR: Math.min(vw, vh) * 0.52, life: 1, col: item.dark });
+  fxRings.push({ x: cx, y: cy, r: 10, maxR: Math.min(vw, vh) * 0.34, life: 0.85, col: '#ffffff' });
+
+  // Fine flavor crumbs / shimmer droplets
+  for (let i = 0; i < 40; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 1.6 + Math.random() * 4.6;
+    fxSparks.push({
+      x: cx, y: cy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      r: 3 + Math.random() * 6.5,
+      col: i % 2 === 0 ? '#ffffff' : item.dark,
+      life: 1,
+      decay: 0.007 + Math.random() * 0.006
+    });
+  }
+
+  // Full 360-degree ultra-smooth slow-motion explosion mixing ONLY the product's exact ingredients
+  for (let i = 0; i < 28; i++) {
+    const ang = (i / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+    const spd = 1.2 + Math.random() * 2.8;
+    fxParticles.push({
+      bit: bits[i % bits.length],
+      x: cx + Math.cos(ang) * 24,
+      y: cy + Math.sin(ang) * 24,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      g: 0.015,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.032,
+      sc: (0.22 + Math.random() * 0.26) * (vw < 820 ? 0.75 : 1),
+      age: 0,
+      life: 1,
+      decay: 0.0028 + Math.random() * 0.0018
+    });
+  }
+}
+
+/* ===================== INTERACTIVE INGREDIENT BURST FX ===================== */
+const fxCanvas = document.getElementById('fxCanvas');
+const fxCtx = fxCanvas.getContext('2d');
+let fxSheet = null;
+const fxParticles = [];
+
+function resizeFx() {
+  fxCanvas.width = window.innerWidth;
+  fxCanvas.height = window.innerHeight;
+}
+resizeFx();
+
+function updateFX() {
+  if (!fxParticles.length && !fxRings.length && !fxSparks.length) {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    return;
+  }
+  fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+  // Shockwave rings
+  for (let i = fxRings.length - 1; i >= 0; i--) {
+    const rg = fxRings[i];
+    rg.r += (rg.maxR - rg.r) * 0.06;
+    rg.life -= 0.018;
+    if (rg.life <= 0) { fxRings.splice(i, 1); continue; }
+    fxCtx.save();
+    fxCtx.beginPath();
+    fxCtx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+    fxCtx.strokeStyle = 'rgba(255,255,255,' + (rg.life * 0.55) + ')';
+    fxCtx.lineWidth = 3 * rg.life;
+    fxCtx.stroke();
+    fxCtx.restore();
+  }
+
+  // Droplets / crumbs
+  for (let i = fxSparks.length - 1; i >= 0; i--) {
+    const sp = fxSparks[i];
+    sp.x += sp.vx;
+    sp.y += sp.vy;
+    sp.vx *= 0.97;
+    sp.vy = sp.vy * 0.97 + 0.03;
+    sp.life -= sp.decay;
+    if (sp.life <= 0) { fxSparks.splice(i, 1); continue; }
+    fxCtx.save();
+    fxCtx.globalAlpha = sp.life * 0.7;
+    fxCtx.fillStyle = sp.col;
+    fxCtx.beginPath();
+    fxCtx.arc(sp.x, sp.y, sp.r * sp.life, 0, Math.PI * 2);
+    fxCtx.fill();
+    fxCtx.restore();
+  }
+
+  // Ingredient pieces with pop-in scale & soft shadow
+  for (let i = fxParticles.length - 1; i >= 0; i--) {
+    const p = fxParticles[i];
+    p.age = (p.age || 0) + 1;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vx *= 0.992;
+    p.vy = p.vy * 0.992 + p.g;
+    p.rot += p.vrot;
+    p.life -= p.decay;
+    if (p.life <= 0 || p.y > fxCanvas.height + 140) {
+      fxParticles.splice(i, 1);
+      continue;
+    }
+    const pop = Math.min(1, 0.35 + p.age * 0.08);
+    const box = BITS[p.bit];
+    const w = box[2] * p.sc * pop;
+    const h = box[3] * p.sc * pop;
+    fxCtx.save();
+    fxCtx.translate(p.x, p.y);
+    fxCtx.rotate(p.rot);
+    fxCtx.globalAlpha = clamp(p.life * 1.4);
+    fxCtx.shadowColor = 'rgba(20,12,24,0.28)';
+    fxCtx.shadowBlur = 12;
+    fxCtx.shadowOffsetY = 6;
+    fxCtx.drawImage(fxSheet, box[0], box[1], box[2], box[3], -w / 2, -h / 2, w, h);
+    fxCtx.restore();
+  }
+}
+
+function triggerFlavorVisuals(newHeroIdx, dir = 1) {
+  activeFlavor = newHeroIdx;
+  const f = HERO_ITEMS[newHeroIdx];
+  updateInfoBar(newHeroIdx);
+  updateHeroBitsForFlavor(newHeroIdx);
+  updateBitSizes();
+  spawnIngredientFX(newHeroIdx);
+  updateStormBits(newHeroIdx);
+  cardEls.forEach((c, i) => c.el.classList.toggle('live', i === (newHeroIdx % FLAVORS.length)));
+
+  renderTitleLetters(f.name, true, dir);
+  swapCounter(String(newHeroIdx + 1).padStart(2, '0'), true);
+  if (currentStep === 3) updateStepTexts(3, true);
+
+  if (REDUCED) {
+    document.documentElement.style.setProperty('--flav', f.color);
+    return;
+  }
+  if (revealAnim) {
+    document.documentElement.style.setProperty('--flav', revealAnim.color);
+    revealEl.style.setProperty('--rv', 'transparent');
+    revealEl.style.maskImage = '';
+    revealEl.style.webkitMaskImage = '';
+  }
+  revealEl.style.setProperty('--rv', f.color);
+  revealAnim = { start: performance.now(), dur: 420, color: f.color };
+}
+
+function goTo(newTarget, customDur = null) {
+  const prevTarget = target;
+  target = Math.round(newTarget);
+  const diff = Math.abs(target - pos);
+  const dur = customDur ?? (650 + Math.max(0, diff - 1) * 160);
+  const dir = target >= prevTarget ? 1 : -1;
+  const nextFlav = modHero(target);
+  const flavChanged = nextFlav !== activeFlavor;
+
+  lastInteract = performance.now();
+  if (REDUCED) {
+    pos = target;
+    if (flavChanged) triggerFlavorVisuals(nextFlav, dir);
+    return;
+  }
+  tween = {
+    start: performance.now(),
+    from: pos,
+    to: target,
+    dur,
+    curve: glideCurve,
+    fired: !flavChanged,
+    nextFlav,
+    dir
+  };
+}
+
+/* ===================== HERO INTERACTIONS (DRAG, CLICK, KEYS, AUTOPLAY) ===================== */
+const arcEl = document.getElementById('arc');
+const raycaster = new THREE.Raycaster();
+const ptrNdc = new THREE.Vector2();
+
+function hitTestBar(clientX, clientY) {
+  ptrNdc.set((clientX / vw) * 2 - 1, -(clientY / vh) * 2 + 1);
+  raycaster.setFromCamera(ptrNdc, camera);
+  const meshes = [];
+  poolBars.forEach(b => { if (b.group.visible) meshes.push(b.fMesh); });
+  if (traveller.group.visible) meshes.push(traveller.fMesh);
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (!hits.length) return null;
+  const m = hits[0].object;
+  if (m === traveller.fMesh) return 0;
+  const idx = poolBars.findIndex(b => b.fMesh === m);
+  return idx !== -1 ? poolBars[idx]._k : null;
+}
+
+let drag = null;
+arcEl.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pos0: pos, active: false, lastX: e.clientX, lastT: performance.now(), v: 0 };
+});
+
+arcEl.addEventListener('pointermove', e => {
+  if (!drag) {
+    if (e.pointerType === 'mouse') {
+      const k = hitTestBar(e.clientX, e.clientY);
+      arcEl.style.cursor = k !== null ? 'pointer' : 'grab';
+    }
+    return;
+  }
+  if (e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.active && Math.abs(dx) > 6) {
+    drag.active = true;
+    tween = null;
+    arcEl.setPointerCapture(e.pointerId);
+    document.body.classList.add('dragging');
+  }
+  if (drag.active) {
+    lastInteract = performance.now();
+    const isPhone = vw < 820;
+    const u = isPhone ? Math.min(vw / 560, vh / 980) : Math.min(vw / 1440, vh / 900);
+    const slotPx = 245 * u * (isPhone ? 1.02 : 1);
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastT);
+    const instV = -((e.clientX - drag.lastX) / slotPx) / dt;
+    drag.v = lerp(drag.v, instV, 0.4);
+    drag.lastX = e.clientX;
+    drag.lastT = now;
+    pos = drag.pos0 - dx / slotPx;
+  }
+});
+
+function finishDrag(e, cancelled = false) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const wasActive = drag.active;
+  const v = drag.v;
+  drag = null;
+  document.body.classList.remove('dragging');
+  if (wasActive) {
+    if (cancelled && Math.abs(pos - Math.round(pos)) < 0.02) return;
+    const to = Math.round(pos + clamp(v * 220, -2, 2));
+    const dur = Math.max(380, 650 * Math.min(1, Math.abs(to - pos) + 0.35));
+    goTo(to, dur);
+  } else if (!cancelled) {
+    const k = hitTestBar(e.clientX, e.clientY);
+    if (k !== null) {
+      if (Math.round(k) === 0) {
+        spawnIngredientFX(activeFlavor, 'explode');
+      } else {
+        goTo(target + Math.round(k));
+      }
+    }
+  }
+}
+arcEl.addEventListener('pointerup', e => finishDrag(e, false));
+arcEl.addEventListener('pointercancel', e => finishDrag(e, true));
+
+document.getElementById('play').addEventListener('click', () => goTo(target + 1));
+
+window.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const hr = document.getElementById('flavors').getBoundingClientRect();
+  if (hr.bottom > vh * 0.5 && hr.top < vh * 0.5) {
+    goTo(target + (e.key === 'ArrowRight' ? 1 : -1));
+  }
+});
+
+const autoBtn = document.getElementById('auto');
+const autoIcon = document.getElementById('autoIcon');
+function updateAutoUI() {
+  autoBtn.setAttribute('aria-pressed', String(autoOn));
+  autoIcon.innerHTML = autoOn
+    ? '<svg viewBox="0 0 14 14" width="10" height="10" fill="#fff"><rect x="2.5" y="2" width="3" height="10" rx="1"/><rect x="8.5" y="2" width="3" height="10" rx="1"/></svg>'
+    : '<svg viewBox="0 0 14 14" width="10" height="10" fill="#fff"><path d="M4 2.5l8 4.5-8 4.5z"/></svg>';
+}
+updateAutoUI();
+autoBtn.addEventListener('click', () => {
+  autoOn = !autoOn;
+  lastInteract = performance.now();
+  updateAutoUI();
+});
+
+/* ===================== SECTION 2: INSIDE STEPS ===================== */
+const inHead = document.getElementById('inHead');
+const inNum = document.getElementById('inNum');
+const inCap = document.getElementById('inCap');
+const inIcBtns = [...document.querySelectorAll('.in-ic')];
+
+function crossfadeEl(el, html) {
+  if (REDUCED) { el.innerHTML = html; return; }
+  el.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 -10px', opacity: 0 }],
+    { duration: 240, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(() => {
+    el.innerHTML = html;
+    el.animate([{ translate: '0 14px', opacity: 0 }, { translate: '0 0', opacity: 1 }],
+      { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+  }, 40);
+}
+
+function updateStepTexts(step, animate = true) {
+  const st = STEPS[step];
+  let headHTML = st.head;
+  let small = false;
+  if (step === 3) {
+    const words = FLAVORS[activeFlavor].name.toUpperCase().split(' ');
+    small = words.some(w => w.length > 9);
+    headHTML = words.join('<br>');
+  }
+  inHead.classList.toggle('small-word', small);
+  if (animate) {
+    crossfadeEl(inHead, headHTML);
+    crossfadeEl(inNum, '0' + (step + 1));
+    crossfadeEl(inCap, st.cap);
+  } else {
+    inHead.innerHTML = headHTML;
+    inNum.textContent = '0' + (step + 1);
+    inCap.innerHTML = st.cap;
+  }
+  inIcBtns.forEach((b, i) => b.classList.toggle('active', i === step));
+}
+
+inIcBtns.forEach((btn, i) => {
+  btn.addEventListener('click', () => {
+    const sec = document.getElementById('inside');
+    const top = sec.offsetTop;
+    const span = sec.offsetHeight - vh;
+    const pTarget = (i + 0.5) * 0.19;
+    window.scrollTo({ top: top + pTarget * span, behavior: REDUCED ? 'auto' : 'smooth' });
+  });
+});
+
+function setStep(newStep) {
+  if (newStep === currentStep) return;
+  currentStep = newStep;
+  const targetRy = STEPS[newStep].ry;
+  if (REDUCED) {
+    flipAngle = targetRy;
+    updateStepTexts(newStep, false);
+    return;
+  }
+  const halfTurns = clamp(Math.abs(targetRy - flipAngle) / 180, 0.4, 2);
+  const dur = 720 * halfTurns;
+  flipTween = {
+    start: performance.now(),
+    from: flipAngle,
+    to: targetRy,
+    dur,
+    textAt: Math.min(dur, 720) * 0.38,
+    textSwapped: false,
+    step: newStep
+  };
+}
+
+/* ===================== SMOOTH SCROLL (DESKTOP WHEEL) ===================== */
+let smoothY = window.scrollY;
+let smoothActive = false;
+if (!REDUCED && window.matchMedia('(pointer: fine)').matches) {
+  window.addEventListener('wheel', e => {
+    if (document.body.classList.contains('locked') || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    if (!smoothActive) smoothY = window.scrollY;
+    smoothActive = true;
+    const maxScroll = document.documentElement.scrollHeight - vh;
+    smoothY = clamp(smoothY + e.deltaY, 0, maxScroll);
+  }, { passive: false });
+  window.addEventListener('pointerdown', () => { smoothActive = false; });
+  window.addEventListener('keydown', () => { smoothActive = false; });
+}
+
+/* ===================== NAV & INTERSECTION OBSERVERS ===================== */
+const navEl = document.getElementById('nav');
+const navHi = document.getElementById('navHi');
+const navLinks = [...document.querySelectorAll('.nav-link')];
+const sections = ['flavors', 'inside', 'shop', 'range'].map(id => document.getElementById(id));
+let activeSecId = 'flavors';
+
+function updateNavHighlight() {
+  const link = navLinks.find(l => l.dataset.sec === activeSecId) || navLinks[0];
+  navLinks.forEach(l => l.classList.toggle('active', l === link));
+  navHi.style.left = link.offsetLeft + 'px';
+  navHi.style.width = link.offsetWidth + 'px';
+}
+
+const shopObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      document.getElementById('shopHead').classList.add('revealed');
+      document.getElementById('shopCap').classList.add('revealed');
+      cardEls.forEach(c => c.el.classList.add('revealed'));
+      shopObs.disconnect();
+    }
+  });
+}, { threshold: 0.18 });
+shopObs.observe(document.getElementById('shop'));
+
+const rangeObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      document.getElementById('rangeHead').classList.add('revealed');
+      if (!packTouched && pack.every(x => x === null)) {
+        [0, 1, 2].forEach((slotIdx, i) => {
+          setTimeout(() => {
+            if (!packTouched && pack[slotIdx] === null) {
+              pack[slotIdx] = mod5(activeFlavor + i);
+              pulseGlow(FLAVORS[pack[slotIdx]].color);
+              renderPack();
+            }
+          }, 250 + i * 160);
+        });
+      }
+      rangeObs.disconnect();
+    }
+  });
+}, { threshold: 0.3 });
+rangeObs.observe(document.getElementById('range'));
+
+/* ===================== INTRO ANIMATION ===================== */
+const introEl = document.getElementById('intro');
+const introCanvas = document.getElementById('introCanvas');
+const introLogo = document.getElementById('introLogo');
+let introRAF = null;
+
+function enterHero() {
+  if (introDone) return;
+  introDone = true;
+  if (introRAF) cancelAnimationFrame(introRAF);
+  introEl.classList.add('hide');
+  document.body.classList.remove('locked');
+  navEl.classList.add('in');
+  infoBar.classList.add('in');
+  document.getElementById('rings').classList.add('in');
+  document.getElementById('play').classList.add('in');
+  document.getElementById('count').classList.add('in');
+  document.getElementById('auto').classList.add('in');
+  updateNavHighlight();
+
+  if (REDUCED) {
+    pos = 1;
+    bitEls.forEach(({ el }) => { el.style.opacity = '0.55'; });
+  } else {
+    tween = { start: performance.now(), from: -2.6, to: 1, dur: 1700, curve: enterCurve, fired: true };
+    bitEls.forEach(({ el }, i) => {
+      el.animate([{ opacity: 0 }, { opacity: 0.6 }], { duration: 900, delay: 300 + 90 * i, fill: 'forwards' });
+      const dx = (i % 2 === 0 ? 13 : -13);
+      const dy = -(22 + 3 * i);
+      const rot = (i % 2 === 0 ? 11 : -11);
+      el.animate([
+        { transform: 'translate(0, 0) rotate(0deg)' },
+        { transform: `translate(${dx}px, ${dy}px) rotate(${rot}deg)` },
+        { transform: 'translate(0, 0) rotate(0deg)' }
+      ], { duration: 7000 + 900 * i, iterations: Infinity, easing: 'ease-in-out', composite: 'add' });
+    });
+  }
+  lastInteract = performance.now();
+}
+
+document.getElementById('skipIntro').addEventListener('click', enterHero);
+
+function runIntro(sheetCanvas) {
+  if (REDUCED) { enterHero(); return; }
+  const ctx = introCanvas.getContext('2d');
+  introCanvas.width = Math.min(1280, window.innerWidth);
+  introCanvas.height = Math.round(introCanvas.width * (window.innerHeight / window.innerWidth));
+  const W = introCanvas.width, H = introCanvas.height;
+
+  const particles = Array.from({ length: 26 }, (_, i) => ({
+    bit: i % 5,
+    ang: (i / 26) * Math.PI * 2 + (i % 3) * 0.2,
+    spd: 0.45 + (i % 7) * 0.14,
+    rot: (i % 2 ? 1 : -1) * (1 + (i % 4) * 0.4),
+    sz: 0.55 + (i % 5) * 0.22,
+    delay: (i % 6) * 0.08
+  }));
+
+  const t0 = performance.now();
+  const draw = now => {
+    const t = (now - t0) / 1000;
+    ctx.fillStyle = '#8ba4cb';
+    ctx.fillRect(0, 0, W, H);
+
+    // Radial glow
+    const g = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, Math.max(W, H) * 0.65);
+    g.addColorStop(0, 'rgba(255,255,255,0.28)');
+    g.addColorStop(1, 'rgba(139,164,203,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    particles.forEach(p => {
+      const pt = Math.max(0, t - p.delay);
+      const prog = Math.min(1.4, pt * p.spd);
+      const dist = prog * Math.hypot(W, H) * 0.55;
+      const x = W / 2 + Math.cos(p.ang) * dist;
+      const y = H / 2 + Math.sin(p.ang) * dist;
+      const sc = (0.15 + prog * 1.35) * p.sz * (W / 1280);
+      const box = BITS[p.bit];
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(pt * p.rot);
+      ctx.globalAlpha = clamp(pt * 4) * clamp(1.35 - prog);
+      ctx.drawImage(sheetCanvas, box[0], box[1], box[2], box[3], -box[2] * sc / 2, -box[3] * sc / 2, box[2] * sc, box[3] * sc);
+      ctx.restore();
+    });
+
+    if (t < 3.1) {
+      introRAF = requestAnimationFrame(draw);
+    } else if (!introDone) {
+      introEl.classList.add('cream');
+      introLogo.classList.add('pop');
+      setTimeout(enterHero, 1030);
+    }
+  };
+  introRAF = requestAnimationFrame(draw);
+  setTimeout(enterHero, 9000);
+}
+
+/* ===================== ARC & TRAVELLER MATH ===================== */
+function getArcState(k, j, now, heroRect) {
+  const isPhone = vw < 820;
+  const u = isPhone ? Math.min(vw / 560, heroRect.height / 980) : Math.min(vw / 1440, vh / 900);
+  const cx = vw / 2;
+  const cy = heroRect.top + (isPhone ? heroRect.height * 0.40 : heroRect.height / 2 - 78 * u);
+  const ak = Math.min(4, Math.abs(k));
+  const i0 = Math.floor(ak), i1 = Math.min(4, i0 + 1), frac = ak - i0;
+  const s0 = ARC_SLOTS[i0], s1 = ARC_SLOTS[i1];
+  const sgn = k < 0 ? -1 : 1;
+
+  const dx = lerp(s0.dx, s1.dx, frac) * sgn * u * (isPhone ? 1.02 : 1);
+  const dy = lerp(s0.dy, s1.dy, frac) * u;
+  const item = HERO_ITEMS[modHero(j)];
+  const h = lerp(s0.h, s1.h, frac) * u * (item ? item.sizeMult : 1);
+  const sx = item ? item.sxMult : 1;
+  let rz = lerp(s0.rz, s1.rz, frac) * sgn;
+  const ry = lerp(s0.ry, s1.ry, frac) * sgn;
+  const z = -ak * 34 * u;
+  const op = ak <= 3.3 ? 1 : clamp(1 - (ak - 3.3) / 0.6);
+
+  let y = cy + dy;
+  if (!REDUCED) {
+    const b = Math.sin((now / 4600) * Math.PI * 2 + 1.37 * j);
+    y -= (0.5 * b + 0.5) * 9 * u;
+    rz += 0.4 * b;
+  }
+  return { x: cx + dx, y, h, rz, ry, rx: 0, z, op, sx, sy: 1, shadow: 1 };
+}
+
+function lerpState(a, b, t) {
+  return {
+    x: lerp(a.x, b.x, t),
+    y: lerp(a.y, b.y, t),
+    h: lerp(a.h, b.h, t),
+    rz: lerp(a.rz, b.rz, t),
+    ry: lerp(a.ry, b.ry, t),
+    rx: lerp(a.rx, b.rx, t),
+    z: lerp(a.z, b.z, t),
+    op: lerp(a.op, b.op, t),
+    sx: lerp(a.sx ?? 1, b.sx ?? 1, t),
+    sy: lerp(a.sy ?? 1, b.sy ?? 1, t),
+    shadow: lerp(a.shadow ?? 1, b.shadow ?? 1, t)
+  };
+}
+
+/* ===================== MAIN LOOP ===================== */
+const heroEl = document.getElementById('flavors');
+const insideEl = document.getElementById('inside');
+const shopEl = document.getElementById('shop');
+const rangeEl = document.getElementById('range');
+const inFront = document.getElementById('inFront');
+const inBackFrame = document.getElementById('inBackFrame');
+const inFrontFrame = document.getElementById('inFrontFrame');
+const inBarEl = document.getElementById('inBar');
+const inDarkEl = document.getElementById('inDark');
+
+let lastTime = performance.now();
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(64, now - lastTime);
+  lastTime = now;
+
+  // Smooth wheel scroll
+  if (smoothActive) {
+    const cur = window.scrollY;
+    const diff = smoothY - cur;
+    if (Math.abs(diff) < 0.5) {
+      window.scrollTo(0, smoothY);
+      smoothActive = false;
+    } else {
+      window.scrollTo(0, cur + diff * (1 - Math.exp(-dt / 120)));
+    }
+  }
+
+  // Hero tween
+  if (tween) {
+    const t = clamp((now - tween.start) / tween.dur);
+    pos = lerp(tween.from, tween.to, tween.curve(t));
+    if (!tween.fired && t >= 0.12) {
+      tween.fired = true;
+      triggerFlavorVisuals(tween.nextFlav, tween.dir);
+    }
+    if (t >= 1) {
+      pos = tween.to;
+      tween = null;
+    }
+  }
+
+  // Color reveal circle
+  if (revealAnim) {
+    const t = clamp((now - revealAnim.start) / revealAnim.dur);
+    const hr = heroEl.getBoundingClientRect();
+    const isPhone = vw < 820;
+    const u = isPhone ? Math.min(vw / 560, hr.height / 980) : Math.min(vw / 1440, vh / 900);
+    const cx = vw / 2;
+    const cy = isPhone ? hr.height * 0.40 : hr.height / 2 - 78 * u;
+    const R = 1.45 * Math.hypot(Math.max(cx, vw - cx), Math.max(cy, hr.height - cy));
+    const r = R * glideCurve(t);
+    const f = Math.max(60, 0.35 * r);
+    const mask = `radial-gradient(circle at ${cx}px ${cy}px, #000 ${Math.max(0, r - f)}px, transparent ${r}px)`;
+    revealEl.style.maskImage = mask;
+    revealEl.style.webkitMaskImage = mask;
+    if (t >= 1) {
+      document.documentElement.style.setProperty('--flav', revealAnim.color);
+      revealEl.style.setProperty('--rv', 'transparent');
+      revealEl.style.maskImage = '';
+      revealEl.style.webkitMaskImage = '';
+      revealAnim = null;
+    }
+  }
+
+  // Autoplay
+  const hr = heroEl.getBoundingClientRect();
+  if (introDone && autoOn && !drag && !tween && !document.hidden) {
+    const visRatio = Math.max(0, Math.min(hr.bottom, vh) - Math.max(hr.top, 0)) / Math.max(1, hr.height);
+    if (visRatio >= 0.6 && now - lastInteract >= 3200) {
+      goTo(target + 1);
+    }
+  }
+
+  // Section 2 scaling & sticky front layer
+  const ir = insideEl.getBoundingClientRect();
+  const isPhone = vw < 820;
+  const kScale = isPhone ? Math.min(vw / 390, vh / 780) : Math.min(vw / 1440, vh / 900);
+  const frameTf = `translate(-50%, -50%) scale(${kScale})`;
+  inBackFrame.style.transform = frameTf;
+  inFrontFrame.style.transform = frameTf;
+
+  const insideVis = ir.bottom > 0 && ir.top < vh;
+  inFront.style.visibility = insideVis ? 'visible' : 'hidden';
+  if (insideVis) {
+    const pinY = ir.top > 0 ? ir.top : (ir.bottom < vh ? ir.bottom - vh : 0);
+    inFront.style.transform = `translateY(${pinY}px)`;
+  }
+
+  const p = clamp(-ir.top / Math.max(1, ir.height - vh));
+  const step = Math.floor(Math.min(p, 0.759) / 0.19);
+  setStep(step);
+
+  // Flip tween
+  if (flipTween) {
+    const elapsed = now - flipTween.start;
+    const t = clamp(elapsed / flipTween.dur);
+    flipAngle = lerp(flipTween.from, flipTween.to, sineEase(t));
+    if (!flipTween.textSwapped && elapsed >= flipTween.textAt) {
+      flipTween.textSwapped = true;
+      updateStepTexts(flipTween.step, true);
+    }
+    if (t >= 1) {
+      flipAngle = flipTween.to;
+      flipTween = null;
+    }
+  }
+
+  // Storm
+  const q = REDUCED ? 0 : clamp((p - 0.76) / 0.24);
+  const fadeOut = 1 - clamp(4 * q);
+  inFrontFrame.style.opacity = String(fadeOut);
+  inNum.style.opacity = String(fadeOut);
+  inDarkEl.style.opacity = String(clamp(3.5 * q) * 0.42);
+
+  if (q > 0 && q < 1 && !REDUCED) {
+    const R = 0.55 * Math.hypot(vw, vh);
+    const baseSz = 0.085 * Math.min(vw, vh);
+    stormPieces.forEach(sp => {
+      const s = clamp((q - 0.45 * sp.ph) / 0.55);
+      if (s <= 0 || s >= 1) {
+        sp.el.style.opacity = '0';
+        return;
+      }
+      const rad = (0.06 + Math.pow(s, 1.5) * 0.95) * R;
+      const x = vw / 2 + Math.cos(sp.angle) * rad;
+      const y = vh / 2 + Math.sin(sp.angle) * rad * 0.8;
+      const sc = (0.2 + 1.7 * s) * sp.sizeF;
+      const box = BITS[sp.bit ?? 0];
+      const w = baseSz * sc;
+      const h = w * (box[3] / box[2]);
+      sp.el.style.width = w + 'px';
+      sp.el.style.height = h + 'px';
+      sp.el.style.transform = `translate(${x - w / 2}px, ${y - h / 2}px) rotate(${sp.spin * s}deg)`;
+      sp.el.style.opacity = String(Math.sin(Math.PI * s) * clamp(5 * q) * clamp(6 * (1 - q)));
+    });
+  } else {
+    stormPieces.forEach(sp => { sp.el.style.opacity = '0'; });
+  }
+
+  // Traveller A -> B -> C
+  const sr = shopEl.getBoundingClientRect();
+  const p1 = clamp(1 - ir.top / vh);
+  const p3 = clamp((vh - sr.top) / (0.7 * vh));
+
+  if (isPhone && p3 > 0 && !phoneShopCentered) {
+    phoneShopCentered = true;
+    cardEls[activeFlavor].el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
+  const jT = Math.round(target);
+  const stateA = getArcState(jT - pos, jT, now, hr);
+
+  const bRect = inBarEl.getBoundingClientRect();
+  const bob = REDUCED ? 0 : Math.sin((now / 2600) * Math.PI * 2) * 6;
+  const bRy = flipAngle + 720 * q;
+  const activeItem = HERO_ITEMS[activeFlavor] || HERO_ITEMS[0];
+  const stateB = {
+    x: bRect.left + bRect.width / 2,
+    y: bRect.top + bRect.height / 2 + bob,
+    h: bRect.height * Math.min(1.16, activeItem.sizeMult || 1),
+    rz: 14,
+    ry: bRy,
+    rx: 0,
+    z: 0,
+    op: 1,
+    sx: activeItem.sxMult || 1,
+    sy: 1,
+    shadow: 1
+  };
+
+  const cRect = cardEls[activeFlavor % FLAVORS.length].pk.getBoundingClientRect();
+  const tilt = cardTilts[activeFlavor % FLAVORS.length];
+  const stateC = {
+    x: cRect.left + cRect.width / 2,
+    y: cRect.top + cRect.height / 2,
+    h: cRect.height,
+    rz: 0,
+    ry: Math.round(bRy / 360) * 360 + tilt.x * 14,
+    rx: -tilt.y * 14,
+    z: 30,
+    op: 1,
+    sx: 1,
+    sy: 1,
+    shadow: 0.7
+  };
+
+  let tState = stateA;
+  if (p1 > 0) tState = lerpState(stateA, stateB, easeInOut(p1));
+  if (p3 > 0) tState = lerpState(tState, stateC, easeInOut(p3));
+
+  // Poke squash on live card
+  if (pokeAnim) {
+    const pt = clamp((now - pokeAnim.start) / pokeAnim.dur);
+    if (pt < 0.3) {
+      const k = pt / 0.3;
+      tState.sx = lerp(1, 1.06, k); tState.sy = lerp(1, 0.93, k);
+    } else if (pt < 0.6) {
+      const k = (pt - 0.3) / 0.3;
+      tState.sx = lerp(1.06, 0.97, k); tState.sy = lerp(0.93, 1.04, k);
+    } else if (pt < 1) {
+      const k = (pt - 0.6) / 0.4;
+      tState.sx = lerp(0.97, 1, k); tState.sy = lerp(1.04, 1, k);
+    } else {
+      pokeAnim = null;
+    }
+  }
+
+  setBarFlavor(traveller, modHero(jT));
+  placeBar(traveller, tState);
+
+  // Other hero pool bars
+  const baseJ = Math.floor(pos) - 5;
+  const heroFade = 1 - clamp(1.6 * p1);
+  for (let i = 0; i < 11; i++) {
+    const j = baseJ + i;
+    const bar = poolBars[i];
+    if (j === jT || heroFade <= 0.01) {
+      bar.group.visible = false;
+      bar.sMesh.visible = false;
+      continue;
+    }
+    const k = j - pos;
+    bar._k = k;
+    const st = getArcState(k, j, now, hr);
+    st.op *= heroFade;
+    setBarFlavor(bar, modHero(j));
+    placeBar(bar, st);
+  }
+
+  // Nav active section & theme
+  let curSec = 'flavors';
+  sections.forEach(s => {
+    if (s.getBoundingClientRect().top <= vh * 0.35) curSec = s.id;
+  });
+  if (curSec !== activeSecId) {
+    activeSecId = curSec;
+    updateNavHighlight();
+  }
+  navEl.classList.toggle('light', curSec === 'shop');
+  navEl.classList.toggle('dark', curSec === 'range');
+
+  renderer.render(scene, camera);
+  updateFX();
+}
+
+/* ===================== BOOTSTRAP ===================== */
+async function init() {
+  await Promise.all([
+    document.fonts.load('900 40px Unbounded'),
+    document.fonts.load('400 14px "JetBrains Mono"'),
+    document.fonts.load('500 14px "JetBrains Mono"'),
+    document.fonts.load('700 16px Inter')
+  ]).catch(() => {});
+
+  const sheetCanvas = await generateRoshenSheet();
+  fxSheet = sheetCanvas;
+  const blob = await new Promise(res => sheetCanvas.toBlob(res, 'image/png'));
+  const sheetUrl = URL.createObjectURL(blob);
+  document.documentElement.style.setProperty('--sheet', `url("${sheetUrl}")`);
+
+  buildBarTextures(sheetCanvas);
+  document.documentElement.classList.add('gl');
+
+  updateHeroBitsForFlavor(activeFlavor);
+  updateBitSizes();
+  updateStormBits(activeFlavor);
+  updateInfoBar(activeFlavor);
+  renderTitleLetters(HERO_ITEMS[activeFlavor].name, false);
+  updateStepTexts(0, false);
+  renderPack();
+
+  window.addEventListener('resize', () => {
+    updateCamera();
+    resizeFx();
+    updateHeroBitsForFlavor(activeFlavor);
+  updateBitSizes();
+    fitTitle(FLAVORS[activeFlavor].name);
+    updateNavHighlight();
+  });
+
+  runIntro(sheetCanvas);
+  requestAnimationFrame(tick);
+}
+
+init();
+</script>
+</body>
+</html>
